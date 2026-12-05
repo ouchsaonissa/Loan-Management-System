@@ -25,3 +25,8 @@ replay_pid*
 
 .vscode/
 backend/target/
+.env
+.env.*
+!.env.example
+*.local
+project_logs*.txt

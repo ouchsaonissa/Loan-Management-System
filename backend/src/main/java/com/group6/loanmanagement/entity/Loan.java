@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -16,12 +17,22 @@ import java.util.UUID;
 @Table(name = "loans")
 public class Loan {
 
-    @Id
-    @GeneratedValue
-    private UUID id;
+    @Id @GeneratedValue private UUID id;
 
-    @Column(nullable = false)
+    @Column(name = "customer_id", nullable = false)
     private UUID customerId;
+
+    @jakarta.persistence.ManyToOne(fetch = jakarta.persistence.FetchType.LAZY, optional = false)
+    @jakarta.persistence.JoinColumn(
+            name = "customer_id",
+            insertable = false,
+            updatable = false,
+            foreignKey = @jakarta.persistence.ForeignKey(name = "fk_loans_customer"))
+    private Customer customer;
+
+    @jakarta.persistence.Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long version;
 
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal amount;

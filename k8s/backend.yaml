@@ -20,19 +20,29 @@ spec:
             - containerPort: 8080
           env:
             - name: DB_URL
-              value: "jdbc:mysql://mysql:3306/loan_management?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+              value: "jdbc:mysql://mysql:3306/loan_management?createDatabaseIfNotExist=true&serverTimezone=UTC"
             - name: DB_USERNAME
-              value: "root"
+              value: "loan_app"
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: mysql-secret
-                  key: mysql-root-password
+                  key: mysql-app-password
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: backend-secret
                   key: jwt-secret
+            - name: ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secret
+                  key: admin-username
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secret
+                  key: admin-password
           readinessProbe:
             httpGet:
               path: /actuator/health
@@ -46,10 +56,9 @@ kind: Service
 metadata:
   name: backend
 spec:
-  type: NodePort # Or ClusterIP if you prefer to only port-forward locally
+  type: ClusterIP
   ports:
     - port: 8080
       targetPort: 8080
-      nodePort: 30080
   selector:
     app: backend

@@ -1,10 +1,12 @@
 package com.group6.loanmanagement.dto;
 
 import com.group6.loanmanagement.entity.Role;
+
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+
 import java.math.BigDecimal;
 
 public class RegisterRequest {
@@ -40,6 +42,7 @@ public class RegisterRequest {
     private String job;
 
     @DecimalMin(value = "0.00", inclusive = true)
+    @jakarta.validation.constraints.Digits(integer = 10, fraction = 2)
     private BigDecimal monthlyIncome;
 
     public String getUsername() {

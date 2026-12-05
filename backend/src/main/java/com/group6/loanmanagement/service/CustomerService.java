@@ -4,27 +4,31 @@ import com.group6.loanmanagement.dto.CustomerRequest;
 import com.group6.loanmanagement.dto.CustomerResponse;
 import com.group6.loanmanagement.entity.Customer;
 import com.group6.loanmanagement.repository.CustomerRepository;
-import java.util.List;
-import java.util.UUID;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.UUID;
+
 @Service
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final com.group6.loanmanagement.repository.LoanRepository loanRepository;
 
-    public CustomerService(CustomerRepository customerRepository) {
+    public CustomerService(
+            CustomerRepository customerRepository,
+            com.group6.loanmanagement.repository.LoanRepository loanRepository) {
         this.customerRepository = customerRepository;
+        this.loanRepository = loanRepository;
     }
 
     @Transactional(readOnly = true)
     public List<CustomerResponse> getAllCustomers() {
-        return customerRepository.findAll().stream()
-                .map(this::toResponse)
-                .toList();
+        return customerRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -58,13 +62,32 @@ public class CustomerService {
 
     @Transactional
     public void deleteCustomer(UUID id) {
-        Customer customer = findCustomer(id);
+        Customer customer =
+                customerRepository
+                        .findLockedById(id)
+                        .orElseThrow(
+                                () ->
+                                        new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND, "Customer not found"));
+        if (loanRepository.existsByCustomerId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Customer has loan history and cannot be deleted");
+        }
+        if (customer.getUser() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Registered customer accounts cannot be deleted from customer management");
+        }
         customerRepository.delete(customer);
     }
 
     private Customer findCustomer(UUID id) {
-        return customerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer not found"));
+        return customerRepository
+                .findById(id)
+                .orElseThrow(
+                        () ->
+                                new ResponseStatusException(
+                                        HttpStatus.NOT_FOUND, "Customer not found"));
     }
 
     private void applyRequest(Customer customer, CustomerRequest request, String email) {
@@ -78,7 +101,7 @@ public class CustomerService {
     }
 
     private String normalize(String value) {
-        return value == null ? null : value.trim().toLowerCase();
+        return value == null ? null : value.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private CustomerResponse toResponse(Customer customer) {

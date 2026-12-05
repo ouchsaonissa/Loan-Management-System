@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+
 import java.math.BigDecimal;
 
 public class CustomerRequest {
@@ -36,6 +37,7 @@ public class CustomerRequest {
 
     @NotNull
     @DecimalMin(value = "0.00", inclusive = true)
+    @jakarta.validation.constraints.Digits(integer = 10, fraction = 2)
     private BigDecimal monthlyIncome;
 
     public String getFullName() {

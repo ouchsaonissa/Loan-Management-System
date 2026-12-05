@@ -37,6 +37,13 @@ spec:
                   key: mysql-root-password
             - name: MYSQL_DATABASE
               value: "loan_management"
+            - name: MYSQL_USER
+              value: "loan_app"
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: mysql-app-password
           ports:
             - containerPort: 3306
               name: mysql

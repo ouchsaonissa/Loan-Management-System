@@ -1,115 +1,141 @@
-import { useEffect, useState } from "react";
-import apiClient, { getApiErrorMessage } from "../api/axiosConfig";
-
-const formatCurrency = (value) => {
-  const amount = Number(value ?? 0);
-
-  return amount.toLocaleString("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-  });
-};
-
-const formatDate = (value) => {
-  if (!value) {
-    return "-";
-  }
-
-  return new Date(value).toLocaleString();
-};
-
-function Customers() {
+import { useEffect, useState } from 'react';
+import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
+import CustomerForm from './CustomerForm.jsx';
+export default function Customers() {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    loadCustomers();
-  }, []);
-
-  const loadCustomers = async () => {
+  const [error, setError] = useState('');
+  const [editor, setEditor] = useState(null);
+  const [deleting, setDeleting] = useState('');
+  async function load() {
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      setError("");
-
-      const { data } = await apiClient.get("/customers");
-      setCustomers(
-       data.filter((user) => user.role === "CUSTOMER")
-);
-      console.log("Customers API response", data);
-      setCustomers(Array.isArray(data) ? data : []);
+      const { data } = await apiClient.get('/customers');
+      setCustomers(data);
     } catch (error) {
-      console.error("Failed to load customers", error);
-      setError(getApiErrorMessage(error, "Unable to load customers. Please try again later."));
-      setCustomers([]);
+      setError(getApiErrorMessage(error));
     } finally {
       setLoading(false);
     }
-  };
-
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  async function remove(customer) {
+    if (
+      !window.confirm(
+        'Delete ' +
+          customer.fullName +
+          '? Customers with loan history or registered accounts cannot be deleted.',
+      )
+    )
+      return;
+    setDeleting(customer.id);
+    setError('');
+    try {
+      await apiClient.delete('/customers/' + customer.id);
+      await load();
+    } catch (error) {
+      setError(getApiErrorMessage(error));
+    } finally {
+      setDeleting('');
+    }
+  }
   return (
-    <div className="card table-card">
-      <div className="card-body">
-        <div className="d-flex justify-content-between align-items-center mb-3">
-          <div>
-            <h4 className="mb-1">Customers</h4>
-            <p className="text-muted mb-0">Live customer records from the backend API.</p>
+    <>
+      {editor && (
+        <CustomerForm
+          key={editor.id || 'new'}
+          customer={editor.id ? editor : undefined}
+          onCancel={() => setEditor(null)}
+          onSaved={() => {
+            setEditor(null);
+            load();
+          }}
+        />
+      )}
+      <div className="card table-card">
+        <div className="card-body">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <h4>Customers</h4>
+            <button className="btn btn-primary" onClick={() => setEditor({})}>
+              Add customer
+            </button>
           </div>
-          <span className="badge text-bg-primary">Live API</span>
-        </div>
-
-        {error && (
-          <div className="alert alert-danger" role="alert">
-            {error}
-          </div>
-        )}
-
-        <div className="table-responsive">
-          <table className="table table-hover align-middle">
-            <thead>
-              <tr>
-                <th>Customer ID</th>
-                <th>Full Name</th>
-                <th>Gender</th>
-                <th>Email</th>
-                <th>Phone Number</th>
-                <th>Address</th>
-                <th>Job</th>
-                <th>Monthly Income</th>
-                <th>Created Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+          {error && (
+            <div className="alert alert-danger" role="alert">
+              {error}{' '}
+              <button className="btn btn-sm btn-outline-danger" onClick={load}>
+                Retry
+              </button>
+            </div>
+          )}
+          <div className="table-responsive">
+            <table className="table table-hover align-middle">
+              <thead>
                 <tr>
-                  <td colSpan="9">Loading customers...</td>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Address</th>
+                  <th>Occupation</th>
+                  <th>Monthly income</th>
+                  <th>Actions</th>
                 </tr>
-              ) : customers.length === 0 ? (
-                <tr>
-                  <td colSpan="9">No customers found</td>
-                </tr>
-              ) : (
-                customers.map((customer) => (
-                  <tr key={customer.id}>
-                    <td>{customer.id}</td>
-                    <td>{customer.fullName}</td>
-                    <td>{customer.gender}</td>
-                    <td>{customer.email}</td>
-                    <td>{customer.phoneNumber}</td>
-                    <td>{customer.address}</td>
-                    <td>{customer.job}</td>
-                    <td>{formatCurrency(customer.monthlyIncome)}</td>
-                    <td>{formatDate(customer.createdAt)}</td>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan="7">Loading customers...</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : !customers.length ? (
+                  <tr>
+                    <td colSpan="7">
+                      {error
+                        ? 'Customer records could not be loaded.'
+                        : 'No customers yet. Add one to get started.'}
+                    </td>
+                  </tr>
+                ) : (
+                  customers.map((c) => (
+                    <tr key={c.id}>
+                      <td>{c.fullName}</td>
+                      <td>{c.email}</td>
+                      <td>{c.phoneNumber}</td>
+                      <td>{c.address}</td>
+                      <td>{c.job}</td>
+                      <td>
+                        {Number(c.monthlyIncome).toLocaleString('en-US', {
+                          style: 'currency',
+                          currency: 'USD',
+                        })}
+                      </td>
+                      <td>
+                        <div className="d-flex gap-2">
+                          <button
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => setEditor(c)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            className="btn btn-sm btn-outline-danger"
+                            disabled={Boolean(deleting)}
+                            onClick={() => remove(c)}
+                          >
+                            {deleting === c.id ? 'Deleting...' : 'Delete'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
-
-export default Customers;

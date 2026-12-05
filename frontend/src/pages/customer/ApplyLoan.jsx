@@ -1,177 +1,85 @@
-import { useState } from "react";
-import apiClient from "../../api/axiosConfig.js";
-
-const initialForm = {
-  customerId: localStorage.getItem("customerId") || "",
-  amount: "",
-  termMonths: "",
-};
-
+import { useState } from 'react';
+import apiClient, { getApiErrorMessage } from '../../api/axiosConfig.js';
 function ApplyLoan() {
-  const [formData, setFormData] = useState(initialForm);
-  const [message, setMessage] = useState("");
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((current) => ({
-      ...current,
-      [name]: value,
-    }));
-  };
-
-  const handleSubmit = async (event) => {
+  const [amount, setAmount] = useState('');
+  const [termMonths, setTermMonths] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  async function submit(event) {
     event.preventDefault();
-    setMessage("");
-
+    if (saving) return;
+    setSaving(true);
+    setFeedback(null);
     try {
-      const customerId = localStorage.getItem("customerId");
-
-      if (!customerId) {
-        setMessage("Your customer profile is unavailable. Please sign in again.");
-        return;
-      }
-
-      const payload = {
-        customerId,
-        amount: Number(formData.amount),
-        termMonths: Number(formData.termMonths),
-      };
-
-      const { data } = await apiClient.post("/loans", payload);
-
-      setMessage(
-        `Loan created successfully. Status: ${data.status}`
-      );
-
-      setFormData({
-        customerId: localStorage.getItem("customerId") || "",
-        amount: "",
-        termMonths: "",
+      await apiClient.post('/loans/me', {
+        amount,
+        termMonths: Number(termMonths),
       });
-
+      setAmount('');
+      setTermMonths('');
+      setFeedback({
+        type: 'success',
+        message: 'Your loan application was submitted for review.',
+      });
     } catch (error) {
-      setMessage(
-        error.response?.data?.message ||
-        "Failed to create loan"
-      );
+      setFeedback({ type: 'danger', message: getApiErrorMessage(error) });
+    } finally {
+      setSaving(false);
     }
-  };
-
+  }
   return (
-    <div className="customer-page">
-      <div className="row g-4">
-        <div className="col-12 col-xl-4">
-          <div className="card h-100 customer-application-note">
-            <div className="card-body">
-              <p className="eyebrow text-primary mb-2">
-                New Request
-              </p>
-
-              <h2 className="mb-3">
-                Apply for a Loan
-              </h2>
-
-              <p className="text-muted">
-                Submit a loan request to the backend.
-              </p>
-            </div>
+    <div className="card form-card">
+      <div className="card-body">
+        <h2>Apply for a loan</h2>
+        <p className="text-muted">
+          Enter the amount in USD and your repayment term.
+        </p>
+        {feedback && (
+          <div className={'alert alert-' + feedback.type} role="alert">
+            {feedback.message}
           </div>
-        </div>
-
-        <div className="col-12 col-xl-8">
-          <div className="card form-card">
-            <div className="card-body">
-
-              <form
-                className="row g-3"
-                onSubmit={handleSubmit}
-              >
-                <div className="col-12">
-                  <label className="form-label">
-                    Customer ID
-                  </label>
-
-                  <input
-                    className="form-control"
-                    value={formData.customerId}
-                    readOnly
-                  />
-                </div>
-
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Loan Amount
-                  </label>
-
-                 <input
-  className="form-control"
-  type="number"
-  name="amount"
-  min="100"
-  step="100"
-  placeholder="Example: 5000"
-  value={formData.amount}
-  onChange={handleChange}
-  required
-/>
-                </div>
-
-                <div className="col-md-6">
-                  <label className="form-label">
-                    Term (Months)
-                  </label>
-
-                  <select
-                    className="form-select"
-                    name="termMonths"
-                    value={formData.termMonths}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">
-                      Select Term
-                    </option>
-
-                    <option value="12">
-                      12 Months
-                    </option>
-
-                    <option value="24">
-                      24 Months
-                    </option>
-
-                    <option value="36">
-                      36 Months
-                    </option>
-
-                    <option value="48">
-                      48 Months
-                    </option>
-                  </select>
-                </div>
-
-                <div className="col-12">
-                  <button
-                    className="btn btn-primary"
-                    type="submit"
-                  >
-                    Submit Loan
-                  </button>
-                </div>
-              </form>
-
-              {message && (
-                <div className="alert alert-info mt-4">
-                  {message}
-                </div>
-              )}
-            </div>
+        )}
+        <form className="row g-3" onSubmit={submit}>
+          <div className="col-md-6">
+            <label htmlFor="applicationAmount" className="form-label">
+              Amount (USD)
+            </label>
+            <input
+              id="applicationAmount"
+              className="form-control"
+              type="number"
+              min="1"
+              max="9999999999.99"
+              step="0.01"
+              required
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </div>
-        </div>
+          <div className="col-md-6">
+            <label htmlFor="applicationTerm" className="form-label">
+              Term (months)
+            </label>
+            <input
+              id="applicationTerm"
+              className="form-control"
+              type="number"
+              min="1"
+              max="600"
+              step="1"
+              required
+              value={termMonths}
+              onChange={(e) => setTermMonths(e.target.value)}
+            />
+          </div>
+          <div className="col-12">
+            <button className="btn btn-primary" disabled={saving}>
+              {saving ? 'Submitting...' : 'Submit application'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
 }
-
 export default ApplyLoan;

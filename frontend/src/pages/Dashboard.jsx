@@ -1,23 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
-import apiClient from "../api/axiosConfig";
+import { useEffect, useMemo, useState } from 'react';
+import apiClient from '../api/axiosConfig';
 
 const getStatusBadgeClass = (status) => {
-  if (status === "APPROVED") {
-    return "badge bg-success";
+  if (status === 'APPROVED') {
+    return 'badge bg-success';
   }
 
-  if (status === "REJECTED") {
-    return "badge bg-danger";
+  if (status === 'REJECTED') {
+    return 'badge bg-danger';
   }
 
-  return "badge bg-warning text-dark";
+  return 'badge bg-warning text-dark';
 };
 
 function Dashboard() {
   const [customers, setCustomers] = useState([]);
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
 
   useEffect(() => {
     loadDashboardData();
@@ -26,18 +26,20 @@ function Dashboard() {
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      setError("");
+      setError('');
 
       const [customersResponse, loansResponse] = await Promise.all([
-        apiClient.get("/customers"),
-        apiClient.get("/loans"),
+        apiClient.get('/customers'),
+        apiClient.get('/loans'),
       ]);
 
-      setCustomers(Array.isArray(customersResponse.data) ? customersResponse.data : []);
+      setCustomers(
+        Array.isArray(customersResponse.data) ? customersResponse.data : [],
+      );
       setLoans(Array.isArray(loansResponse.data) ? loansResponse.data : []);
     } catch (error) {
-      console.error("Failed to load dashboard data", error);
-      setError("Unable to load dashboard data. Please try again later.");
+      console.error('Failed to load dashboard data', error);
+      setError('Unable to load dashboard data. Please try again later.');
     } finally {
       setLoading(false);
     }
@@ -46,35 +48,38 @@ function Dashboard() {
   const stats = useMemo(
     () => [
       {
-        label: "Customers",
+        label: 'Customers',
         value: customers.length,
-        color: "primary",
+        color: 'primary',
       },
       {
-        label: "Active Loans",
-        value: loans.filter((loan) => loan.status === "APPROVED").length,
-        color: "success",
+        label: 'Active Loans',
+        value: loans.filter((loan) => loan.status === 'APPROVED').length,
+        color: 'success',
       },
       {
-        label: "Pending Reviews",
-        value: loans.filter((loan) => loan.status === "PENDING").length,
-        color: "warning",
+        label: 'Pending Reviews',
+        value: loans.filter((loan) => loan.status === 'PENDING').length,
+        color: 'warning',
       },
       {
-        label: "Rejected Loans",
-        value: loans.filter((loan) => loan.status === "REJECTED").length,
-        color: "danger",
+        label: 'Rejected Loans',
+        value: loans.filter((loan) => loan.status === 'REJECTED').length,
+        color: 'danger',
       },
     ],
-    [customers, loans]
+    [customers, loans],
   );
 
   const recentLoans = useMemo(
     () =>
       [...loans]
-        .sort((firstLoan, secondLoan) => new Date(secondLoan.createdAt) - new Date(firstLoan.createdAt))
+        .sort(
+          (firstLoan, secondLoan) =>
+            new Date(secondLoan.createdAt) - new Date(firstLoan.createdAt),
+        )
         .slice(0, 5),
-    [loans]
+    [loans],
   );
 
   const hasDashboardData = customers.length > 0 || loans.length > 0;
@@ -82,16 +87,16 @@ function Dashboard() {
   const formatCurrency = (value) => {
     const amount = Number(value ?? 0);
 
-    return amount.toLocaleString("en-US", {
-      style: "currency",
-      currency: "USD",
+    return amount.toLocaleString('en-US', {
+      style: 'currency',
+      currency: 'USD',
       minimumFractionDigits: 2,
     });
   };
 
   const formatDate = (value) => {
     if (!value) {
-      return "-";
+      return '-';
     }
 
     return new Date(value).toLocaleString();
@@ -104,7 +109,8 @@ function Dashboard() {
           <p className="eyebrow mb-2">Live admin overview</p>
           <h1>Loan Management Dashboard</h1>
           <p className="mb-0">
-            Monitor registered customers and loan applications using real backend data.
+            Monitor registered customers and loan applications using real
+            backend data.
           </p>
         </div>
       </div>
@@ -112,6 +118,12 @@ function Dashboard() {
       {error && (
         <div className="alert alert-danger" role="alert">
           {error}
+          <button
+            className="btn btn-sm btn-outline-danger ms-2"
+            onClick={loadDashboardData}
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -123,7 +135,7 @@ function Dashboard() {
                 <span className={`badge text-bg-${stat.color} mb-3`}>
                   {stat.label}
                 </span>
-                <h3>{loading ? "..." : stat.value}</h3>
+                <h3>{loading ? '...' : error ? '-' : stat.value}</h3>
                 <p className="text-muted mb-0">Live API metric</p>
               </div>
             </div>
@@ -149,6 +161,10 @@ function Dashboard() {
                 {loading ? (
                   <tr>
                     <td colSpan="5">Loading dashboard data...</td>
+                  </tr>
+                ) : error ? (
+                  <tr>
+                    <td colSpan="5">Dashboard records could not be loaded.</td>
                   </tr>
                 ) : !hasDashboardData ? (
                   <tr>

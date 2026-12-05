@@ -3,13 +3,15 @@ package com.group6.loanmanagement.service;
 import com.group6.loanmanagement.entity.RefreshToken;
 import com.group6.loanmanagement.entity.User;
 import com.group6.loanmanagement.repository.RefreshTokenRepository;
-import java.time.Instant;
-import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
@@ -17,7 +19,8 @@ public class RefreshTokenService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final long refreshTokenExpiration;
 
-    public RefreshTokenService(RefreshTokenRepository refreshTokenRepository,
+    public RefreshTokenService(
+            RefreshTokenRepository refreshTokenRepository,
             @Value("${app.jwt.refresh-token-expiration}") long refreshTokenExpiration) {
         this.refreshTokenRepository = refreshTokenRepository;
         this.refreshTokenExpiration = refreshTokenExpiration;
@@ -32,10 +35,15 @@ public class RefreshTokenService {
         return refreshTokenRepository.save(refreshToken);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public RefreshToken validateRefreshToken(String token) {
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+        RefreshToken refreshToken =
+                refreshTokenRepository
+                        .findByToken(token)
+                        .orElseThrow(
+                                () ->
+                                        new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
         if (refreshToken.getExpiresAt().isBefore(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token expired");
@@ -48,8 +56,14 @@ public class RefreshTokenService {
     public RefreshToken rotateRefreshToken(String token) {
         RefreshToken currentToken = validateRefreshToken(token);
         User user = currentToken.getUser();
-        refreshTokenRepository.deleteByToken(token);
+        refreshTokenRepository.delete(currentToken);
+        refreshTokenRepository.flush();
         return createRefreshToken(user);
+    }
+
+    @Transactional
+    public void revoke(String token) {
+        refreshTokenRepository.findByToken(token).ifPresent(refreshTokenRepository::delete);
     }
 
     @Transactional

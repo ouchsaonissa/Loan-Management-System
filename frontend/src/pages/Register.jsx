@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
+import { saveSession } from '../api/session.js';
 
 const CUSTOMER_ROLE = 'CUSTOMER';
 
@@ -52,9 +53,7 @@ function Register({ onBackToLogin, onRegisterSuccess }) {
         role: CUSTOMER_ROLE,
       };
 
-      console.log("Register payload", payload);
       const response = await apiClient.post('/auth/register', payload);
-      console.log("Register response", response);
 
       const registerData = response.data;
       const loginData = {
@@ -67,13 +66,16 @@ function Register({ onBackToLogin, onRegisterSuccess }) {
         role: registerData.role?.toUpperCase(),
       };
 
-      Object.entries(loginData).forEach(([key, value]) => {
-        localStorage.setItem(key, value ?? '');
-      });
+      saveSession(loginData);
 
       onRegisterSuccess(loginData);
     } catch (registerError) {
-      setError(getApiErrorMessage(registerError, 'Registration failed. Please check your details.'));
+      setError(
+        getApiErrorMessage(
+          registerError,
+          'Registration failed. Please check your details.',
+        ),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -81,12 +83,20 @@ function Register({ onBackToLogin, onRegisterSuccess }) {
 
   return (
     <main className="login-page">
-      <section className="login-card register-card" aria-labelledby="register-title">
+      <section
+        className="login-card register-card"
+        aria-labelledby="register-title"
+      >
         <div className="login-header register-header">
-          <div className="login-logo" aria-hidden="true">LMS</div>
+          <div className="login-logo" aria-hidden="true">
+            LMS
+          </div>
           <p className="login-kicker">Loan Management System</p>
           <h1 id="register-title">Create your customer account</h1>
-          <p className="login-subtitle">Create your customer account to apply for loans and track your applications.</p>
+          <p className="login-subtitle">
+            Create your customer account to apply for loans and track your
+            applications.
+          </p>
         </div>
 
         {error && <div className="alert alert-danger py-2">{error}</div>}
@@ -234,17 +244,25 @@ function Register({ onBackToLogin, onRegisterSuccess }) {
             />
           </div>
 
-          <button className="login-button" type="submit" disabled={isSubmitting}>
+          <button
+            className="login-button"
+            type="submit"
+            disabled={isSubmitting}
+          >
             {isSubmitting ? 'Creating account...' : 'Register'}
           </button>
         </form>
 
         <p className="auth-switch-text">
           Already have an account?{' '}
-          <a className="auth-switch-link" href="/login" onClick={(event) => {
-            event.preventDefault();
-            onBackToLogin();
-          }}>
+          <a
+            className="auth-switch-link"
+            href="/login"
+            onClick={(event) => {
+              event.preventDefault();
+              onBackToLogin();
+            }}
+          >
             Back to Login
           </a>
         </p>

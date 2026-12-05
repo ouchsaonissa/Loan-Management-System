@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { logoutSession } from './api/axiosConfig.js';
 import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import CustomerLayout from './components/customer/CustomerLayout.jsx';
@@ -79,8 +80,20 @@ function getDashboardPath(role) {
 }
 
 function App() {
-  const [currentPath, setCurrentPath] = useState(window.location.pathname || '/login');
+  const [currentPath, setCurrentPath] = useState(
+    window.location.pathname || '/login',
+  );
   const [currentUser, setCurrentUser] = useState(getCurrentUser);
+  const [authNotice, setAuthNotice] = useState('');
+  useEffect(() => {
+    const sync = () => setCurrentUser(getCurrentUser());
+    window.addEventListener('auth-changed', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('auth-changed', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const navigateTo = (path, replace = false) => {
     if (window.location.pathname !== path) {
@@ -95,7 +108,8 @@ function App() {
   };
 
   useEffect(() => {
-    const handlePopState = () => setCurrentPath(window.location.pathname || '/login');
+    const handlePopState = () =>
+      setCurrentPath(window.location.pathname || '/login');
     window.addEventListener('popstate', handlePopState);
 
     return () => window.removeEventListener('popstate', handlePopState);
@@ -112,7 +126,11 @@ function App() {
       return;
     }
 
-    if (currentPath === '/' || currentPath === '/login' || currentPath === '/register') {
+    if (
+      currentPath === '/' ||
+      currentPath === '/login' ||
+      currentPath === '/register'
+    ) {
       navigateTo(getDashboardPath(role), true);
       return;
     }
@@ -147,9 +165,15 @@ function App() {
     navigateTo(getDashboardPath(userData.role), true);
   };
 
-  const handleLogout = () => {
-    localStorage.clear();
-    setCurrentUser(getCurrentUser());
+  const handleLogout = async () => {
+    setAuthNotice('');
+    try {
+      await logoutSession();
+    } catch {
+      setAuthNotice(
+        'Signed out on this device. The server could not be reached to revoke the session.',
+      );
+    }
     navigateTo('/login', true);
   };
 
@@ -160,14 +184,20 @@ function App() {
   if (currentPath === '/register' && !currentUser.accessToken) {
     return (
       <Register
-       onBackToLogin={() => navigateTo('/login')}
-       onRegisterSuccess={() => navigateTo('/login')}
-/>
+        onBackToLogin={() => navigateTo('/login')}
+        onRegisterSuccess={handleLogin}
+      />
     );
   }
 
   if (!currentUser.accessToken || currentPath === '/login') {
-    return <Login onLogin={handleLogin} onShowRegister={() => navigateTo('/register')} />;
+    return (
+      <Login
+        notice={authNotice}
+        onLogin={handleLogin}
+        onShowRegister={() => navigateTo('/register')}
+      />
+    );
   }
 
   const customerRoute = customerRoutes[currentPath];
@@ -176,7 +206,10 @@ function App() {
     const CustomerPage = customerRoute.page;
 
     return (
-      <ProtectedRoute requiredRole="CUSTOMER" redirectToLogin={() => navigateTo('/login', true)}>
+      <ProtectedRoute
+        requiredRole="CUSTOMER"
+        redirectToLogin={() => navigateTo('/login', true)}
+      >
         <CustomerLayout
           activePage={customerRoute.title}
           currentUser={currentUser}
@@ -189,10 +222,14 @@ function App() {
     );
   }
 
-  const adminRoute = adminRoutes[currentPath] || adminRoutes['/admin/dashboard'];
+  const adminRoute =
+    adminRoutes[currentPath] || adminRoutes['/admin/dashboard'];
 
   return (
-    <ProtectedRoute requiredRole="ADMIN" redirectToLogin={() => navigateTo('/login', true)}>
+    <ProtectedRoute
+      requiredRole="ADMIN"
+      redirectToLogin={() => navigateTo('/login', true)}
+    >
       <Layout
         activePage={adminRoute.title}
         currentUser={currentUser}

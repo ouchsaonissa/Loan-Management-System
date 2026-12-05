@@ -3,7 +3,7 @@
 Project: Loan Management System - Group 6
 
 Read the project flow first:
-docs/Loan_Management_System_Project_Flow_Group6.txt
+docs/Loan_Management_System_Project_Flow_Group6 (2).txt
 
 Main goal:
 Build a small complete working Loan Management System using Spring Boot backend and React frontend.

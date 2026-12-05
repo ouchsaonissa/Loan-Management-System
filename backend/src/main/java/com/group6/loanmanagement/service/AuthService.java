@@ -1,6 +1,5 @@
 package com.group6.loanmanagement.service;
 
-
 import com.group6.loanmanagement.dto.AuthResponse;
 import com.group6.loanmanagement.dto.LoginRequest;
 import com.group6.loanmanagement.dto.RefreshTokenRequest;
@@ -11,6 +10,7 @@ import com.group6.loanmanagement.entity.Role;
 import com.group6.loanmanagement.entity.User;
 import com.group6.loanmanagement.repository.CustomerRepository;
 import com.group6.loanmanagement.repository.UserRepository;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -21,8 +21,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.UUID;
 
+import java.util.UUID;
 
 @Service
 public class AuthService {
@@ -37,8 +37,12 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
 
-    public AuthService(UserRepository userRepository, CustomerRepository customerRepository, PasswordEncoder passwordEncoder,
-            AuthenticationManager authenticationManager, JwtService jwtService,
+    public AuthService(
+            UserRepository userRepository,
+            CustomerRepository customerRepository,
+            PasswordEncoder passwordEncoder,
+            AuthenticationManager authenticationManager,
+            JwtService jwtService,
             RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.customerRepository = customerRepository;
@@ -55,7 +59,11 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
         }
 
-        Role role = request.getRole() == null ? Role.CUSTOMER : request.getRole();
+        if (request.getRole() != null && request.getRole() != Role.CUSTOMER) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Public registration only supports customers");
+        }
+        Role role = Role.CUSTOMER;
 
         User user = new User();
         user.setUsername(username);
@@ -68,9 +76,10 @@ public class AuthService {
             LOGGER.info("Creating customer for user {}", savedUser.getUsername());
             Customer customer = buildCustomerFromRegistration(request, savedUser);
             Customer savedCustomer = customerRepository.save(customer);
-            LOGGER.info("Created customer record {} for registered user {}", 
-            savedCustomer.getId(), 
-            savedUser.getId());
+            LOGGER.info(
+                    "Created customer record {} for registered user {}",
+                    savedCustomer.getId(),
+                    savedUser.getId());
         }
 
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(savedUser);
@@ -81,45 +90,68 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         try {
             authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(request.getUsername(), request.getPassword()));
+                    new UsernamePasswordAuthenticationToken(
+                            request.getUsername(), request.getPassword()));
         } catch (AuthenticationException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Invalid username or password");
         }
 
-        User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password"));
+        User user =
+                userRepository
+                        .findByUsername(request.getUsername())
+                        .orElseThrow(
+                                () ->
+                                        new ResponseStatusException(
+                                                HttpStatus.UNAUTHORIZED,
+                                                "Invalid username or password"));
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user);
         return buildAuthResponse(user, refreshToken.getToken());
     }
 
     @Transactional
+    public void logout(RefreshTokenRequest request) {
+        refreshTokenService.revoke(request.getRefreshToken());
+    }
+
+    @Transactional
     public AuthResponse refresh(RefreshTokenRequest request) {
-        RefreshToken refreshToken = refreshTokenService.rotateRefreshToken(request.getRefreshToken());
+        RefreshToken refreshToken =
+                refreshTokenService.rotateRefreshToken(request.getRefreshToken());
         return buildAuthResponse(refreshToken.getUser(), refreshToken.getToken());
     }
 
     private Customer buildCustomerFromRegistration(RegisterRequest request, User savedUser) {
-        String email = requireRegistrationValue(request.getEmail(), "Email is required for customer registration");
+        String email =
+                requireRegistrationValue(
+                                request.getEmail(), "Email is required for customer registration")
+                        .toLowerCase(java.util.Locale.ROOT);
         if (customerRepository.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Customer email already exists");
         }
         if (request.getMonthlyIncome() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Monthly income is required for customer registration");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Monthly income is required for customer registration");
         }
 
         Customer customer = new Customer();
-        customer.setFullName(requireRegistrationValue(request.getFullName(),
-                "Full name is required for customer registration"));
-        customer.setGender(requireRegistrationValue(request.getGender(),
-                "Gender is required for customer registration"));
+        customer.setFullName(
+                requireRegistrationValue(
+                        request.getFullName(), "Full name is required for customer registration"));
+        customer.setGender(
+                requireRegistrationValue(
+                        request.getGender(), "Gender is required for customer registration"));
         customer.setEmail(email);
-        customer.setPhoneNumber(requireRegistrationValue(request.getPhoneNumber(),
-                "Phone number is required for customer registration"));
-        customer.setAddress(requireRegistrationValue(request.getAddress(),
-                "Address is required for customer registration"));
-        customer.setJob(requireRegistrationValue(request.getJob(),
-                "Job is required for customer registration"));
+        customer.setPhoneNumber(
+                requireRegistrationValue(
+                        request.getPhoneNumber(),
+                        "Phone number is required for customer registration"));
+        customer.setAddress(
+                requireRegistrationValue(
+                        request.getAddress(), "Address is required for customer registration"));
+        customer.setJob(
+                requireRegistrationValue(
+                        request.getJob(), "Job is required for customer registration"));
         customer.setMonthlyIncome(request.getMonthlyIncome());
         customer.setUser(savedUser);
         return customer;
@@ -133,9 +165,13 @@ public class AuthService {
     }
 
     private AuthResponse buildAuthResponse(User user, String refreshToken) {
-        UUID customerId = user.getRole() == Role.CUSTOMER
-                ? customerRepository.findByUser_Id(user.getId()).map(Customer::getId).orElse(null)
-                : null;
+        UUID customerId =
+                user.getRole() == Role.CUSTOMER
+                        ? customerRepository
+                                .findByUser_Id(user.getId())
+                                .map(Customer::getId)
+                                .orElse(null)
+                        : null;
 
         return new AuthResponse(
                 jwtService.generateAccessToken(user),
