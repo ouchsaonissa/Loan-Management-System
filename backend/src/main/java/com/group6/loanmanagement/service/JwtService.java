@@ -38,6 +38,7 @@ public class JwtService {
                 .claim("userId", user.getId().toString())
                 .claim("fullName", user.getFullName())
                 .claim("role", user.getRole().name())
+                .claim("credentialVersion", user.getCredentialVersion())
                 .setIssuedAt(Date.from(now))
                 .setExpiration(Date.from(now.plusMillis(accessTokenExpiration)))
                 .signWith(getSigningKey())
@@ -46,6 +47,11 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return extractAllClaims(token).getSubject();
+    }
+
+    public long credentialVersion(String token) {
+        Number version = extractAllClaims(token).get("credentialVersion", Number.class);
+        return version == null ? 0 : version.longValue();
     }
 
     public boolean isTokenValid(String token, UserDetails userDetails) {

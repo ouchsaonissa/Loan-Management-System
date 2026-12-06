@@ -18,10 +18,22 @@ import java.util.*;
 public class PaymentService {
     private final PaymentRepository payments;
     private final LoanRepository loans;
+    private final RecordEventService events;
+    private final PaymentReceiptRepository receipts;
+    private final com.fasterxml.jackson.databind.ObjectMapper mapper;
+    @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
 
-    public PaymentService(PaymentRepository payments, LoanRepository loans) {
+    public PaymentService(
+            PaymentRepository payments,
+            LoanRepository loans,
+            RecordEventService events,
+            PaymentReceiptRepository receipts,
+            com.fasterxml.jackson.databind.ObjectMapper mapper) {
         this.payments = payments;
         this.loans = loans;
+        this.events = events;
+        this.receipts = receipts;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
@@ -48,40 +60,97 @@ public class PaymentService {
     }
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public PaymentResponse create(PaymentRequest request) {
+    public PaymentResponse create(PaymentRequest request, UUID requestId) {
         Loan loan = lockLoan(request.loanId());
+        String fingerprint =
+                request.loanId()
+                        + ":"
+                        + request.amount().stripTrailingZeros().toPlainString()
+                        + ":"
+                        + request.paymentDate()
+                        + ":"
+                        + request.status();
+        if (requestId != null) {
+            var prior = receipts.findById(requestId);
+            if (prior.isPresent()) {
+                if (!prior.get().fingerprint.equals(fingerprint))
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "This payment request was already used with different details. Start a"
+                                    + " new payment.");
+                try {
+                    return mapper.readValue(prior.get().response, PaymentResponse.class);
+                } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
         Payment payment = new Payment();
         payment.setLoan(loan);
         apply(payment, request);
         payments.saveAndFlush(payment);
         reconcile(loan);
-        return response(payment);
+        var result = response(payment);
+        events.record(payment.getId(), "PAYMENT_CREATED", "Payment recorded", null, null, result);
+        if (requestId != null) {
+            var receipt = new PaymentReceipt();
+            receipt.id = requestId;
+            receipt.fingerprint = fingerprint;
+            receipt.response = events.json(result);
+            // Explicit persist is essential for an assigned request UUID: merge
+            // could overwrite a concurrent receipt created against another loan.
+            // The primary key must reject that insert and roll back this payment.
+            try {
+                entityManager.persist(receipt);
+                entityManager.flush();
+            } catch (jakarta.persistence.EntityExistsException
+                    | org.hibernate.exception.ConstraintViolationException collision) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "This payment request was recorded concurrently. Reload and retry the"
+                            + " original request.",
+                        collision);
+            }
+        }
+        return result;
     }
 
     // MySQL repeatable-read snapshots taken before the loan lock could miss another
     // committed correction. Read committed keeps the balance check current under that lock.
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public PaymentResponse update(UUID id, PaymentRequest request) {
+    public PaymentResponse update(UUID id, PaymentRequest request, String reason) {
+        reason = correctionReason(reason);
         UUID loanId = find(id).getLoan().getId();
         if (!loanId.equals(request.loanId()))
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "A payment cannot be moved to another loan");
         Loan loan = lockLoan(loanId);
         Payment payment = payments.findLockedById(id).orElseThrow(() -> missing("Payment"));
+        var before = response(payment);
         apply(payment, request);
         payments.saveAndFlush(payment);
         reconcile(loan);
+        events.record(id, "PAYMENT_CORRECTED", reason, null, before, response(payment));
         return response(payment);
     }
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
-    public void delete(UUID id) {
+    public void delete(UUID id, String reason) {
+        reason = correctionReason(reason);
         UUID loanId = find(id).getLoan().getId();
         Loan loan = lockLoan(loanId);
         Payment payment = payments.findLockedById(id).orElseThrow(() -> missing("Payment"));
+        events.record(id, "PAYMENT_DELETED", reason, null, response(payment), null);
         payments.delete(payment);
         payments.flush();
         reconcile(loan);
+    }
+
+    private String correctionReason(String reason) {
+        if (reason == null || reason.isBlank() || reason.length() > 1000)
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "A correction reason of 1–1000 characters is required");
+        return reason.trim();
     }
 
     private void apply(Payment payment, PaymentRequest request) {

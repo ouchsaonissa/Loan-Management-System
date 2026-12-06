@@ -28,6 +28,13 @@ abstract class ApiTestSupport {
 
     protected ResultActions send(MockHttpServletRequestBuilder request, String token, Object body)
             throws Exception {
+        // Existing workflow fixtures supply a valid correction reason by default.
+        // Validation tests use mvc directly when intentionally omitting it.
+        var fixtureRequest =
+                request.buildRequest(new org.springframework.mock.web.MockServletContext());
+        if (fixtureRequest.getRequestURI().startsWith("/api/payments/")
+                && java.util.Set.of("PUT", "DELETE").contains(fixtureRequest.getMethod()))
+            request.param("reason", "Correcting test payment record");
         if (token != null) request.header("Authorization", "Bearer " + token);
         if (body != null)
             request.contentType(MediaType.APPLICATION_JSON)

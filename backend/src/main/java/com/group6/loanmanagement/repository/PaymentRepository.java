@@ -13,9 +13,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
+    java.util.List<Payment> findByLoan_IdOrderByPaymentDateAscCreatedAtAsc(UUID loanId);
+
     @Query(
             "select coalesce(sum(p.amount),0) from Payment p where p.loan.id = :loanId and p.status"
-                + " = :status")
+                    + " = :status")
     BigDecimal sumForLoan(@Param("loanId") UUID loanId, @Param("status") PaymentStatus status);
 
     @Query(

@@ -30,6 +30,7 @@ public class RefreshTokenService {
     public RefreshToken createRefreshToken(User user) {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
+        refreshToken.setCredentialVersion(user.getCredentialVersion());
         refreshToken.setToken(UUID.randomUUID().toString());
         refreshToken.setExpiresAt(Instant.now().plusMillis(refreshTokenExpiration));
         return refreshTokenRepository.save(refreshToken);
@@ -45,7 +46,8 @@ public class RefreshTokenService {
                                         new ResponseStatusException(
                                                 HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
-        if (refreshToken.getExpiresAt().isBefore(Instant.now())) {
+        if (refreshToken.getCredentialVersion() != refreshToken.getUser().getCredentialVersion()
+                || refreshToken.getExpiresAt().isBefore(Instant.now())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token expired");
         }
 

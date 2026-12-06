@@ -37,19 +37,23 @@ public class PaymentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public PaymentResponse create(@Valid @RequestBody PaymentRequest request) {
-        return service.create(request);
+    public PaymentResponse create(
+            @Valid @RequestBody PaymentRequest request,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID requestId) {
+        return service.create(request, requestId);
     }
 
     @PutMapping("/{id}")
     public PaymentResponse update(
-            @PathVariable UUID id, @Valid @RequestBody PaymentRequest request) {
-        return service.update(id, request);
+            @PathVariable UUID id,
+            @Valid @RequestBody PaymentRequest request,
+            @RequestParam(required = false) String reason) {
+        return service.update(id, request, reason);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
-        service.delete(id);
+    public void delete(@PathVariable UUID id, @RequestParam(required = false) String reason) {
+        service.delete(id, reason);
     }
 }

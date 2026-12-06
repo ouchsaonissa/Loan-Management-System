@@ -47,6 +47,37 @@ public class Loan {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    private Instant decidedAt;
+
+    @Column(length = 1000)
+    private String decisionReason;
+
+    private java.time.LocalDate firstDueDate;
+
+    public Instant getDecidedAt() {
+        return decidedAt;
+    }
+
+    public void setDecidedAt(Instant value) {
+        decidedAt = value;
+    }
+
+    public String getDecisionReason() {
+        return decisionReason;
+    }
+
+    public void setDecisionReason(String value) {
+        decisionReason = value;
+    }
+
+    public java.time.LocalDate getFirstDueDate() {
+        return firstDueDate;
+    }
+
+    public void setFirstDueDate(java.time.LocalDate value) {
+        firstDueDate = value;
+    }
+
     @PrePersist
     void prePersist() {
         createdAt = Instant.now();

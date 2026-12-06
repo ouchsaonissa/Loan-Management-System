@@ -53,7 +53,7 @@ public class SecurityConfig {
                                                     response.getWriter()
                                                             .write(
                                                                     "{\"message\":\"Please sign in"
-                                                                        + " to continue\"}");
+                                                                            + " to continue\"}");
                                                 })
                                         .accessDeniedHandler(
                                                 (request, response, exception) -> {
@@ -62,8 +62,8 @@ public class SecurityConfig {
                                                     response.getWriter()
                                                             .write(
                                                                     "{\"message\":\"You do not have"
-                                                                        + " permission for this"
-                                                                        + " action\"}");
+                                                                            + " permission for this"
+                                                                            + " action\"}");
                                                 }))
                 .authorizeHttpRequests(
                         auth ->
@@ -78,10 +78,14 @@ public class SecurityConfig {
                                         .permitAll()
                                         .requestMatchers("/api/loans/me", "/api/loans/me/**")
                                         .hasRole("CUSTOMER")
+                                        .requestMatchers("/api/account/**")
+                                        .hasRole("CUSTOMER")
                                         .requestMatchers(
                                                 "/api/customers/**",
                                                 "/api/loans/**",
-                                                "/api/payments/**")
+                                                "/api/payments/**",
+                                                "/api/reports/**",
+                                                "/api/audit/**")
                                         .hasRole("ADMIN")
                                         .anyRequest()
                                         .denyAll())
@@ -101,7 +105,8 @@ public class SecurityConfig {
                         .toList());
 
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(
+                List.of("Authorization", "Content-Type", "Idempotency-Key"));
         configuration.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

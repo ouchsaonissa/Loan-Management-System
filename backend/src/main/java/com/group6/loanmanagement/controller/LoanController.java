@@ -81,15 +81,21 @@ public class LoanController {
     }
 
     @PutMapping("/{id}/approve")
-    public LoanResponse approveLoan(@PathVariable UUID id) {
+    public LoanResponse approveLoan(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false)
+                    com.group6.loanmanagement.dto.DecisionRequest request) {
 
-        return loanService.approveLoan(id);
+        return loanService.approveLoan(id, request);
     }
 
     @PutMapping("/{id}/reject")
-    public LoanResponse rejectLoan(@PathVariable UUID id) {
+    public LoanResponse rejectLoan(
+            @PathVariable UUID id,
+            @Valid @RequestBody(required = false)
+                    com.group6.loanmanagement.dto.DecisionRequest request) {
 
-        return loanService.rejectLoan(id);
+        return loanService.rejectLoan(id, request);
     }
 
     @DeleteMapping("/{id}")

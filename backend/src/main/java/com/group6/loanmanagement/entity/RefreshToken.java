@@ -9,16 +9,25 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "refresh_tokens")
 public class RefreshToken {
+    @jakarta.persistence.Column(nullable = false, columnDefinition = "bigint default 0")
+    private long credentialVersion;
 
-    @Id
-    @GeneratedValue
-    private UUID id;
+    public long getCredentialVersion() {
+        return credentialVersion;
+    }
+
+    public void setCredentialVersion(long value) {
+        credentialVersion = value;
+    }
+
+    @Id @GeneratedValue private UUID id;
 
     @Column(nullable = false, unique = true)
     private String token;

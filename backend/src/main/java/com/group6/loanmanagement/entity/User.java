@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -16,9 +17,7 @@ import java.util.UUID;
 @Table(name = "users")
 public class User {
 
-    @Id
-    @GeneratedValue
-    private UUID id;
+    @Id @GeneratedValue private UUID id;
 
     @Column(nullable = false, unique = true, length = 100)
     private String username;
@@ -38,6 +37,17 @@ public class User {
 
     @Column(nullable = false)
     private Instant updatedAt;
+
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long credentialVersion;
+
+    public long getCredentialVersion() {
+        return credentialVersion;
+    }
+
+    public void setCredentialVersion(long version) {
+        credentialVersion = version;
+    }
 
     @PrePersist
     void prePersist() {

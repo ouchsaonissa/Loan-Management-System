@@ -21,10 +21,15 @@ public class LoanService {
 
     private final LoanRepository loanRepository;
     private final CustomerRepository customerRepository;
+    private final RecordEventService events;
 
-    public LoanService(LoanRepository loanRepository, CustomerRepository customerRepository) {
+    public LoanService(
+            LoanRepository loanRepository,
+            CustomerRepository customerRepository,
+            RecordEventService events) {
         this.loanRepository = loanRepository;
         this.customerRepository = customerRepository;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -64,18 +69,20 @@ public class LoanService {
     }
 
     @Transactional
-    public LoanResponse approveLoan(UUID id) {
+    public LoanResponse approveLoan(
+            UUID id, com.group6.loanmanagement.dto.DecisionRequest request) {
 
-        return updatePendingLoanStatus(id, LoanStatus.APPROVED);
+        return updatePendingLoanStatus(id, LoanStatus.APPROVED, request);
     }
 
     @Transactional
-    public LoanResponse rejectLoan(UUID id) {
+    public LoanResponse rejectLoan(UUID id, com.group6.loanmanagement.dto.DecisionRequest request) {
 
-        return updatePendingLoanStatus(id, LoanStatus.REJECTED);
+        return updatePendingLoanStatus(id, LoanStatus.REJECTED, request);
     }
 
-    private LoanResponse updatePendingLoanStatus(UUID id, LoanStatus status) {
+    private LoanResponse updatePendingLoanStatus(
+            UUID id, LoanStatus status, com.group6.loanmanagement.dto.DecisionRequest request) {
 
         Loan loan = findLockedLoan(id);
 
@@ -85,7 +92,24 @@ public class LoanService {
                     "Only pending loans can be " + status.name().toLowerCase());
         }
 
+        var before = toResponse(loan);
         loan.setStatus(status);
+        loan.setDecidedAt(java.time.Instant.now());
+        loan.setDecisionReason(
+                request == null
+                        ? (status == LoanStatus.APPROVED
+                                ? "Approved by administrator"
+                                : "Application declined. Contact an administrator for details.")
+                        : request.reason().trim());
+        if (status == LoanStatus.APPROVED)
+            loan.setFirstDueDate(java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusMonths(1));
+        events.record(
+                id,
+                "LOAN_" + status,
+                loan.getDecisionReason(),
+                request == null ? null : request.privateNotes(),
+                before,
+                toResponse(loan));
 
         return toResponse(loanRepository.save(loan));
     }
@@ -135,12 +159,17 @@ public class LoanService {
 
     private LoanResponse toResponse(Loan loan) {
 
-        return new LoanResponse(
-                loan.getId(),
-                loan.getCustomerId(),
-                loan.getAmount(),
-                loan.getTermMonths(),
-                loan.getStatus(),
-                loan.getCreatedAt());
+        var response =
+                new LoanResponse(
+                        loan.getId(),
+                        loan.getCustomerId(),
+                        loan.getAmount(),
+                        loan.getTermMonths(),
+                        loan.getStatus(),
+                        loan.getCreatedAt());
+        response.setDecidedAt(loan.getDecidedAt());
+        response.setDecisionReason(loan.getDecisionReason());
+        response.setFirstDueDate(loan.getFirstDueDate());
+        return response;
     }
 }
