@@ -70,7 +70,7 @@ Anonymous protected requests return 401; authenticated requests without the requ
 - Backend: `cd backend`, `.\mvnw.cmd clean verify`. Tests use an isolated H2 database in MySQL mode and test-only bootstrap credentials, without external MySQL or production secrets.
 - Frontend: `cd frontend`, `npm ci`, `npm test`, `npm run build`.
 - Browser workflows: see `frontend/e2e/README.md` for setup and execution.
-- GitHub Actions checks backend and frontend before building images. Pull requests build without registry login/push. Main-branch pushes publish images tagged with the commit SHA; set Docker Hub credentials as repository secrets and `DOCKERHUB_USERNAME` as a repository variable matching the registry namespace.
+- GitHub Actions checks backend and frontend before building images. Pull requests build without registry login/push. Main-branch pushes publish images tagged with the commit SHA; set `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` as repository secrets. An optional `DOCKERHUB_USERNAME` repository variable can override the image namespace.
 - GitLab CI also runs backend and frontend checks before image publishing.
 
 ## Existing data and deployment limits

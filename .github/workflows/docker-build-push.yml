@@ -49,13 +49,13 @@ jobs:
         with:
           context: ./backend
           push: ${{ github.event_name == 'push' }}
-          tags: ${{ github.event_name == 'pull_request' && 'loan-management-backend:ci' || format('{0}/loan-management-backend:{1}', vars.DOCKERHUB_USERNAME, github.sha) }}
+          tags: ${{ github.event_name == 'pull_request' && 'loan-management-backend:ci' || format('{0}/loan-management-backend:{1}', (vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME), github.sha) }}
       - name: Build frontend
         uses: docker/build-push-action@v5
         with:
           context: ./frontend
           push: ${{ github.event_name == 'push' }}
-          tags: ${{ github.event_name == 'pull_request' && 'loan-management-frontend:ci' || format('{0}/loan-management-frontend:{1}', vars.DOCKERHUB_USERNAME, github.sha) }}
+          tags: ${{ github.event_name == 'pull_request' && 'loan-management-frontend:ci' || format('{0}/loan-management-frontend:{1}', (vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME), github.sha) }}
   browser:
     needs: test
     runs-on: ubuntu-latest
