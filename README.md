@@ -17,6 +17,8 @@ Existing MySQL volumes retain their old users and passwords. Changing `.env` doe
 
 ## Run backend and frontend separately
 
+For a temporary public demo from your laptop, see [Temporary domain demo](docs/temporary-domain-demo.md). It uses Cloudflare Tunnel and includes explicit start/stop commands.
+
 Requirements: JDK 21, Node.js 24, MySQL 8, and an application database user with access to `loan_management`.
 
 Set these environment variables in the terminal that starts the backend:

@@ -31,3 +31,4 @@ backend/target/
 *.local
 project_logs*.txt
 .verification/
+.cloudflare/
