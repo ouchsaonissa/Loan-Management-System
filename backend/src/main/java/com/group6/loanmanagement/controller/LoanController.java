@@ -18,12 +18,21 @@ public class LoanController {
 
     private final LoanService loanService;
     private final com.group6.loanmanagement.service.CurrentCustomer currentCustomer;
+    private final com.group6.loanmanagement.service.CustomerAccountService customerAccount;
 
     public LoanController(
             LoanService loanService,
-            com.group6.loanmanagement.service.CurrentCustomer currentCustomer) {
+            com.group6.loanmanagement.service.CurrentCustomer currentCustomer,
+            com.group6.loanmanagement.service.CustomerAccountService customerAccount) {
         this.loanService = loanService;
         this.currentCustomer = currentCustomer;
+        this.customerAccount = customerAccount;
+    }
+
+    @GetMapping("/me/account")
+    public com.group6.loanmanagement.dto.CustomerAccountResponse myAccount(
+            java.security.Principal principal) {
+        return customerAccount.summary(currentCustomer.idFor(principal.getName()));
     }
 
     @GetMapping("/me")

@@ -32,3 +32,9 @@ Docker verification used a separate project, database volume and loopback ports 
 The admin and customer portals now share a blue-and-teal dashboard design with responsive navigation, searchable and paginated lists, status filters, accessible dialogs, and clearer application forms. The [feature review](feature-review.md) records the remaining gaps and prioritizes customer payment history and outstanding balances next.
 
 The follow-up also fixes oversized-password validation and keeps linked customer/account names consistent. Final verification passed 28 backend tests, 7 frontend session tests, 5 browser workflows and the production frontend build. The local Docker demo was rebuilt with these changes; the public Cloudflare connection remains pending.
+
+## Customer demo balance follow-up
+
+The customer dashboard now shows demo account credit after loan approval, total repaid and outstanding principal. Existing approved and completed loans are included automatically. Credits are derived from immutable approved loan history, so retries cannot double-credit the account. Repayments reduce the loan debt; this version has no withdrawals or transfers from the demo account. See [account rules and API](demo-account.md).
+
+Verification passed 31 backend tests, 7 session tests, 6 browser workflows and the production build. The Docker demo was rebuilt, its frontend/backend responded successfully, and the customer account layout was visually checked at mobile width.

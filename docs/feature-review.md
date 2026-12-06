@@ -7,6 +7,7 @@ Source anchors: [loan model](../backend/src/main/java/com/group6/loanmanagement/
 ## What is working
 
 - Customer registration/login, refresh-token rotation and logout.
+- Customer dashboard demo account credits after approval, plus total repaid and outstanding principal. See [demo account behavior](demo-account.md).
 - Backend role checks and customer-owned loan submission/history.
 - Customer CRUD for administrators, including guarded deletion.
 - Pending loan editing, approval/rejection, and guarded deletion of loan history.
@@ -30,7 +31,7 @@ Source anchors: [loan model](../backend/src/main/java/com/group6/loanmanagement/
 
 | Priority | Feature | Current gap | Useful first version |
 | --- | --- | --- | --- |
-| 1 | Customer payment history and outstanding balance | Customers can see application statuses, but payment and balance endpoints are admin-only. | A read-only customer page with own-loan principal, paid amount, outstanding amount, and payment dates/statuses. Ownership must be checked on the server. |
+| 1 | Customer payment history and per-loan balances | The dashboard now shows demo credit, repaid and outstanding totals; customers still cannot inspect individual payment records. | A read-only customer page with own-loan principal, paid amount, outstanding amount, and payment dates/statuses. Ownership must be checked on the server. |
 | 1 | Decision reasons and decision history | A loan stores status and creation time, without reviewer, decision time or rejection explanation. | Record reviewer and timestamp; allow a customer-visible decision reason and keep private admin notes separate. Preserve the decision history. |
 | 1 | Payment references, duplicate-request protection and audit history | Payment create requests have no idempotency key/reference; corrections/deletions have no persistent actor/reason history. | Give each create request an idempotency key and preserve who corrected a payment, when, why, and its previous values. Replaying the same request must not reduce the balance twice. |
 | 2 | Principal-only instalment schedule | The term is stored, but no actual schedule or automatic overdue calculation exists. UNPAID/LATE are manually classified records. | Define a start date, due-date rules and rounding; generate instalments whose total equals principal, then calculate overdue amounts from unpaid due instalments. Keep the schedule distinct from received-payment records. |
@@ -53,7 +54,7 @@ Suggested acceptance checks:
 
 ## Business rules to settle before larger additions
 
-The current app is principal-only: no interest or fees are calculated, and loan approval does not execute a real money transfer. Before adding interest or a repayment engine, define the calculation method, start date, payment allocation and rounding rules. Adding a rate field alone would make the displayed balances misleading.
+The current app is principal-only: no interest or fees are calculated. Loan approval credits a demo account; it does not execute a real money transfer. Before adding interest or a repayment engine, define the calculation method, start date, payment allocation and rounding rules. Adding a rate field alone would make the displayed balances misleading.
 
 An editable payment register is suitable for this learning exercise. An immutable financial ledger, formal disbursement workflow and jurisdiction-specific lending requirements are outside this review's implementation scope.
 

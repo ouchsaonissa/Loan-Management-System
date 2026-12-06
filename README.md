@@ -21,6 +21,8 @@ For a temporary public demo from your laptop, see [Temporary domain demo](docs/t
 
 For the portal improvements and recommended next features, see [Feature review](docs/feature-review.md).
 
+The customer dashboard includes a [demo account balance](docs/demo-account.md) credited by approved loans, with separate repayment and outstanding-loan totals.
+
 Requirements: JDK 21, Node.js 24, MySQL 8, and an application database user with access to `loan_management`.
 
 Set these environment variables in the terminal that starts the backend:

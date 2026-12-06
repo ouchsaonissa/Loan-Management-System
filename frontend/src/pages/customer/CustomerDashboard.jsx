@@ -16,23 +16,49 @@ import {
 } from '../../utils/display.js';
 export default function CustomerDashboard({ onNavigate }) {
   const [loans, setLoans] = useState([]),
+    [account, setAccount] = useState(null),
+    [revision, setRevision] = useState(0),
     [loading, setLoading] = useState(true),
     [error, setError] = useState('');
-  async function load() {
+  const load = () => setRevision((value) => value + 1);
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
     setLoading(true);
     setError('');
-    try {
-      const { data } = await apiClient.get('/loans/me');
-      setLoans(recentFirst(data));
-    } catch (e) {
-      setError(getApiErrorMessage(e));
-    } finally {
-      setLoading(false);
+    async function refresh() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const [loanResponse, accountResponse] = await Promise.all([
+          apiClient.get('/loans/me'),
+          apiClient.get('/loans/me/account'),
+        ]);
+        if (!active) return;
+        setLoans(recentFirst(loanResponse.data));
+        setAccount(accountResponse.data);
+        setError('');
+      } catch (e) {
+        if (active) setError(getApiErrorMessage(e));
+      } finally {
+        inFlight = false;
+        if (active) setLoading(false);
+      }
     }
-  }
-  useEffect(() => {
-    load();
-  }, []);
+    refresh();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    const timer = window.setInterval(onVisible, 15000);
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [revision]);
   const value = (v) => (loading ? '...' : error ? '-' : v);
   const count = (s) => loans.filter((l) => l.status === s).length;
   const name = (localStorage.getItem('fullName') || 'there').split(' ')[0];
@@ -41,8 +67,15 @@ export default function CustomerDashboard({ onNavigate }) {
       <PageHeader
         eyebrow="Your personal loan space"
         title="Overview"
-        description="Follow your applications and see what happens next."
+        description="Your demo account, loan balances and latest applications."
       >
+        <button
+          className="btn btn-outline-secondary"
+          onClick={load}
+          disabled={loading}
+        >
+          Refresh balances
+        </button>
         <button
           className="btn btn-primary"
           onClick={() => onNavigate('/customer/apply-loan')}
@@ -52,6 +85,48 @@ export default function CustomerDashboard({ onNavigate }) {
         </button>
       </PageHeader>
       <ErrorNotice message={error} onRetry={load} />
+      <section
+        className="account-overview card"
+        aria-label="Demo account summary"
+        aria-busy={loading}
+      >
+        <div className="account-balance-panel">
+          <span className="account-balance-icon">
+            <Icon name="wallet" size={26} />
+          </span>
+          <p className="eyebrow">Demo account · USD</p>
+          <h2>Account balance</h2>
+          <strong className="account-balance-value" aria-live="polite">
+            {value(account ? currency(account.accountBalance) : '—')}
+          </strong>
+          <p>Loan approval credits your demo account automatically.</p>
+        </div>
+        <div className="account-loan-summary">
+          <div className="account-summary-amounts">
+            <div>
+              <span>Total repaid</span>
+              <strong>
+                {value(account ? currency(account.totalRepaid) : '—')}
+              </strong>
+            </div>
+            <div>
+              <span>Loan balance owed</span>
+              <strong>
+                {value(account ? currency(account.outstandingBalance) : '—')}
+              </strong>
+            </div>
+          </div>
+          <p>
+            Only approved loans add credit. Pending and rejected requests do
+            not.
+          </p>
+          <p className="secondary-text">
+            Demo credit only; no withdrawals or transfers. Recorded repayments
+            reduce the loan balance owed, not this account balance. Updates
+            every 15 seconds while this page is visible.
+          </p>
+        </div>
+      </section>
       <section className="overview-hero">
         <div>
           <p className="eyebrow">Welcome back, {name}</p>

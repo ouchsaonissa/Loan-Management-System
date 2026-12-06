@@ -192,6 +192,12 @@ test('customer interface shows completed status, usable mobile cards and an appl
   });
   expect(response.ok()).toBeTruthy();
   await fixture(page, 'loans/me', [loans[0], loans[1], loans[3]]);
+  await fixture(page, 'loans/me/account', {
+    currency: 'USD',
+    accountBalance: 6200,
+    totalRepaid: 1700,
+    outstandingBalance: 4500,
+  });
   await signIn(page, username, password);
   await expect(page).toHaveURL(/customer\/dashboard/);
   await expect(page.getByText('Completed', { exact: true })).toBeVisible();

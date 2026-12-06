@@ -18,6 +18,15 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
                 + " = :status")
     BigDecimal sumForLoan(@Param("loanId") UUID loanId, @Param("status") PaymentStatus status);
 
+    @Query(
+            "select coalesce(sum(p.amount),0) from Payment p where p.loan.customerId = :customerId"
+                    + " and p.loan.status in :loanStatuses and p.status = :status")
+    BigDecimal sumForCustomer(
+            @Param("customerId") UUID customerId,
+            @Param("loanStatuses")
+                    java.util.Collection<com.group6.loanmanagement.entity.LoanStatus> loanStatuses,
+            @Param("status") PaymentStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Payment p where p.id = :id")
     Optional<Payment> findLockedById(@Param("id") UUID id);

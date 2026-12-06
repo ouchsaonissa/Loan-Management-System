@@ -1812,3 +1812,81 @@ a {
     font-size: 11px;
   }
 }
+/* Customer demo credit is distinct from outstanding loan principal. */
+.account-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.account-balance-panel {
+  padding: 28px;
+  color: #fff;
+  background: linear-gradient(120deg, #075e60, #087d7a);
+}
+.account-balance-panel .eyebrow,
+.account-balance-panel p {
+  color: #e0f4ef;
+}
+.account-balance-panel h2 {
+  font-size: 17px;
+  color: #fff;
+  margin-bottom: 8px;
+}
+.account-balance-panel p:last-child {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+.account-balance-icon {
+  float: right;
+  opacity: 0.9;
+}
+.account-balance-value {
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.account-loan-summary {
+  padding: 28px;
+  align-self: center;
+}
+.account-summary-amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 18px;
+}
+.account-summary-amounts span {
+  display: block;
+  font-size: 14px;
+  color: #52657b;
+  margin-bottom: 8px;
+}
+.account-summary-amounts strong {
+  display: block;
+  font-size: 24px;
+  color: #19334e;
+  overflow-wrap: anywhere;
+}
+.account-loan-summary p {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+.account-loan-summary p:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 700px) {
+  .account-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-balance-panel,
+  .account-loan-summary {
+    padding: 22px;
+  }
+  .account-summary-amounts {
+    gap: 14px;
+  }
+  .account-summary-amounts strong {
+    font-size: 22px;
+  }
+}
