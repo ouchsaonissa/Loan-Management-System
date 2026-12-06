@@ -10,6 +10,29 @@ import java.util.Map;
 
 class AuthControllerTests extends ApiTestSupport {
     @Test
+    void longPasswordsAreRejectedWithoutServerErrorsAndBoundaryPasswordsStillWork()
+            throws Exception {
+        for (String password : new String[] {"x".repeat(73), "\u1780".repeat(25)}) {
+            var body = registration();
+            body.put("password", password);
+            send(post("/api/auth/register"), null, body).andExpect(status().isBadRequest());
+            send(
+                            post("/api/auth/login"),
+                            null,
+                            Map.of("username", "test-admin", "password", password))
+                    .andExpect(status().isUnauthorized());
+        }
+        var body = registration();
+        body.put("password", "x".repeat(72));
+        send(post("/api/auth/register"), null, body).andExpect(status().isCreated());
+        send(
+                        post("/api/auth/login"),
+                        null,
+                        Map.of("username", body.get("username"), "password", body.get("password")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void registerCreatesLinkedCustomerAndLoginReturnsSameProfile() throws Exception {
         var body = registration();
         var session =

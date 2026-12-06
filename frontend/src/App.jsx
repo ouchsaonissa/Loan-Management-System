@@ -17,13 +17,13 @@ import CustomerDashboard from './pages/customer/CustomerDashboard.jsx';
 import MyLoanApplications from './pages/customer/MyLoanApplications.jsx';
 
 const adminRoutes = {
-  '/admin/dashboard': { title: 'Dashboard', page: <Dashboard /> },
-  '/admin/customers': { title: 'Customers', page: <Customers /> },
-  '/admin/customer-form': { title: 'Customer Form', page: <CustomerForm /> },
-  '/admin/loans': { title: 'Loans', page: <Loans /> },
-  '/admin/loan-form': { title: 'Loan Form', page: <LoanForm /> },
-  '/admin/payments': { title: 'Payments', page: <Payments /> },
-  '/admin/payment-form': { title: 'Payment Form', page: <PaymentForm /> },
+  '/admin/dashboard': { title: 'Dashboard', page: Dashboard },
+  '/admin/customers': { title: 'Customers', page: Customers },
+  '/admin/customer-form': { title: 'Customer Form', page: CustomerForm },
+  '/admin/loans': { title: 'Loans', page: Loans },
+  '/admin/loan-form': { title: 'Loan Form', page: LoanForm },
+  '/admin/payments': { title: 'Payments', page: Payments },
+  '/admin/payment-form': { title: 'Payment Form', page: PaymentForm },
 };
 
 const customerRoutes = {
@@ -94,6 +94,15 @@ function App() {
       window.removeEventListener('storage', sync);
     };
   }, []);
+
+  useEffect(() => {
+    const title =
+      adminRoutes[currentPath]?.title ||
+      customerRoutes[currentPath]?.title ||
+      (currentPath === '/register' ? 'Create account' : 'Login');
+    document.title = title + ' | Loan Manager';
+    window.scrollTo(0, 0);
+  }, [currentPath]);
 
   const navigateTo = (path, replace = false) => {
     if (window.location.pathname !== path) {
@@ -225,6 +234,8 @@ function App() {
   const adminRoute =
     adminRoutes[currentPath] || adminRoutes['/admin/dashboard'];
 
+  const AdminPage = adminRoute.page;
+
   return (
     <ProtectedRoute
       requiredRole="ADMIN"
@@ -236,7 +247,7 @@ function App() {
         onLogout={handleLogout}
         onNavigate={navigateTo}
       >
-        {adminRoute.page}
+        <AdminPage onNavigate={navigateTo} />
       </Layout>
     </ProtectedRoute>
   );

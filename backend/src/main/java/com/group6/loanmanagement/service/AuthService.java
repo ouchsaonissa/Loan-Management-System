@@ -29,6 +29,7 @@ public class AuthService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthService.class);
     private static final String TOKEN_TYPE = "Bearer";
+    private static final int MAX_PASSWORD_BYTES = 72;
 
     private final UserRepository userRepository;
     private final CustomerRepository customerRepository;
@@ -54,6 +55,10 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+        if (exceedsPasswordLimit(request.getPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Password is too long. Use a shorter password.");
+        }
         String username = requireRegistrationValue(request.getUsername(), "Username is required");
         if (userRepository.existsByUsername(username)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
@@ -88,6 +93,10 @@ public class AuthService {
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
+        if (exceedsPasswordLimit(request.getPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "Invalid username or password");
+        }
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
@@ -155,6 +164,11 @@ public class AuthService {
         customer.setMonthlyIncome(request.getMonthlyIncome());
         customer.setUser(savedUser);
         return customer;
+    }
+
+    private boolean exceedsPasswordLimit(String password) {
+        return password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+                > MAX_PASSWORD_BYTES;
     }
 
     private String requireRegistrationValue(String value, String message) {

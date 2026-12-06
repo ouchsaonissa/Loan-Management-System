@@ -7,6 +7,23 @@ import org.junit.jupiter.api.Test;
 
 class CustomerControllerTests extends ApiTestSupport {
     @Test
+    void customerNameChangesAreReflectedInTheLinkedAccount() throws Exception {
+        var body = registration();
+        var session =
+                json(send(post("/api/auth/register"), null, body).andExpect(status().isCreated()));
+        body.put("fullName", "Updated Account Name");
+        send(put("/api/customers/" + session.get("customerId").asText()), admin(), body)
+                .andExpect(status().isOk());
+        send(
+                        post("/api/auth/login"),
+                        null,
+                        java.util.Map.of(
+                                "username", body.get("username"), "password", body.get("password")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Updated Account Name"));
+    }
+
+    @Test
     void customersRequireAdminAndAuthentication() throws Exception {
         send(get("/api/customers"), null, null).andExpect(status().isUnauthorized());
         String customerToken = token(customer());

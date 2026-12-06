@@ -1,201 +1,312 @@
-import { useEffect, useMemo, useState } from 'react';
-import apiClient from '../api/axiosConfig';
-
-const getStatusBadgeClass = (status) => {
-  if (status === 'APPROVED') {
-    return 'badge bg-success';
-  }
-
-  if (status === 'REJECTED') {
-    return 'badge bg-danger';
-  }
-
-  return 'badge bg-warning text-dark';
-};
-
-function Dashboard() {
-  const [customers, setCustomers] = useState([]);
-  const [loans, setLoans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    loadDashboardData();
-  }, []);
-
-  const loadDashboardData = async () => {
+import { useEffect, useState } from 'react';
+import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
+import Icon from '../components/ui/Icon.jsx';
+import {
+  PageHeader,
+  StatCard,
+  StatusBadge,
+  ErrorNotice,
+  EmptyState,
+} from '../components/ui/Workspace.jsx';
+import {
+  currency,
+  shortDate,
+  initials,
+  recentFirst,
+} from '../utils/display.js';
+export default function Dashboard({ onNavigate }) {
+  const [customers, setCustomers] = useState([]),
+    [loans, setLoans] = useState([]),
+    [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true),
+    [error, setError] = useState('');
+  async function load() {
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      setError('');
-
-      const [customersResponse, loansResponse] = await Promise.all([
+      const [c, l, p] = await Promise.all([
         apiClient.get('/customers'),
         apiClient.get('/loans'),
+        apiClient.get('/payments'),
       ]);
-
-      setCustomers(
-        Array.isArray(customersResponse.data) ? customersResponse.data : [],
-      );
-      setLoans(Array.isArray(loansResponse.data) ? loansResponse.data : []);
-    } catch (error) {
-      console.error('Failed to load dashboard data', error);
-      setError('Unable to load dashboard data. Please try again later.');
+      setCustomers(c.data);
+      setLoans(l.data);
+      setPayments(p.data);
+    } catch (e) {
+      setError(getApiErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  };
-
-  const stats = useMemo(
-    () => [
-      {
-        label: 'Customers',
-        value: customers.length,
-        color: 'primary',
-      },
-      {
-        label: 'Active Loans',
-        value: loans.filter((loan) => loan.status === 'APPROVED').length,
-        color: 'success',
-      },
-      {
-        label: 'Pending Reviews',
-        value: loans.filter((loan) => loan.status === 'PENDING').length,
-        color: 'warning',
-      },
-      {
-        label: 'Rejected Loans',
-        value: loans.filter((loan) => loan.status === 'REJECTED').length,
-        color: 'danger',
-      },
-    ],
-    [customers, loans],
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  const statuses = ['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED'];
+  const counts = Object.fromEntries(
+    statuses.map((s) => [s, loans.filter((l) => l.status === s).length]),
   );
-
-  const recentLoans = useMemo(
-    () =>
-      [...loans]
-        .sort(
-          (firstLoan, secondLoan) =>
-            new Date(secondLoan.createdAt) - new Date(firstLoan.createdAt),
-        )
-        .slice(0, 5),
-    [loans],
-  );
-
-  const hasDashboardData = customers.length > 0 || loans.length > 0;
-
-  const formatCurrency = (value) => {
-    const amount = Number(value ?? 0);
-
-    return amount.toLocaleString('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-    });
-  };
-
-  const formatDate = (value) => {
-    if (!value) {
-      return '-';
-    }
-
-    return new Date(value).toLocaleString();
-  };
-
+  const principal =
+    loans
+      .filter((l) => ['APPROVED', 'COMPLETED'].includes(l.status))
+      .reduce((sum, l) => sum + Math.round(Number(l.amount) * 100), 0) / 100;
+  const received =
+    payments
+      .filter((p) => p.status === 'PAID')
+      .reduce((sum, p) => sum + Math.round(Number(p.amount) * 100), 0) / 100;
+  const names = new Map(customers.map((c) => [c.id, c]));
+  const value = (v) => (loading ? '...' : error ? '-' : v);
   return (
-    <div>
-      <div className="welcome-card mb-4">
+    <>
+      <PageHeader
+        eyebrow="Admin workspace"
+        title="Dashboard"
+        description="A clear picture of your customers, loans, and payments."
+      >
+        <span className="date-label">
+          <Icon name="calendar" size={16} />
+          {new Date().toLocaleDateString('en-GB', {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
+        </span>
+      </PageHeader>
+      <ErrorNotice message={error} onRetry={load} />
+      <section className="overview-hero">
         <div>
-          <p className="eyebrow mb-2">Live admin overview</p>
-          <h1>Loan Management Dashboard</h1>
-          <p className="mb-0">
-            Monitor registered customers and loan applications using real
-            backend data.
+          <p className="eyebrow">Your lending overview</p>
+          <h2>Welcome back.</h2>
+          <p>
+            {loading
+              ? 'Loading your latest workspace activity...'
+              : error
+                ? 'Use Retry above to load your workspace activity.'
+                : counts.PENDING
+                  ? counts.PENDING +
+                    ' applications are awaiting a decision. Review customer details and move each request forward.'
+                  : 'Your workspace is up to date. Manage customers and keep every application moving.'}
           </p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          {error}
           <button
-            className="btn btn-sm btn-outline-danger ms-2"
-            onClick={loadDashboardData}
+            className="btn btn-primary"
+            onClick={() => onNavigate('/admin/loans')}
           >
-            Retry
+            Review applications <Icon name="arrow" size={16} />
           </button>
         </div>
-      )}
-
-      <div className="row g-3 mb-4">
-        {stats.map((stat) => (
-          <div className="col-12 col-md-6 col-xl-3" key={stat.label}>
-            <div className="card stat-card h-100">
-              <div className="card-body">
-                <span className={`badge text-bg-${stat.color} mb-3`}>
-                  {stat.label}
-                </span>
-                <h3>{loading ? '...' : error ? '-' : stat.value}</h3>
-                <p className="text-muted mb-0">Live API metric</p>
+        <div className="hero-figure">
+          <span>Total approved principal</span>
+          <strong>{value(currency(principal))}</strong>
+          <small>Approved and completed loans</small>
+        </div>
+      </section>
+      <div className="metrics-grid">
+        <StatCard
+          label="Customers"
+          value={value(customers.length)}
+          detail="Profiles in your workspace"
+          icon="users"
+        />
+        <StatCard
+          label="Active loans"
+          value={value(counts.APPROVED)}
+          detail="Approved and still open"
+          icon="file"
+          tone="teal"
+        />
+        <StatCard
+          label="Pending review"
+          value={value(counts.PENDING)}
+          detail="Applications awaiting a decision"
+          icon="clock"
+          tone="amber"
+        />
+        <StatCard
+          label="Payments received"
+          value={value(currency(received))}
+          detail="Recorded PAID payments"
+          icon="wallet"
+          tone="teal"
+        />
+      </div>
+      <div className="dashboard-columns">
+        <section className="card">
+          <div className="card-body">
+            <div className="section-heading">
+              <div>
+                <h2>Application pipeline</h2>
+                <p>Where your loan applications stand</p>
+              </div>
+              <span className="record-count">{value(loans.length)} total</span>
+            </div>
+            {loading ? (
+              <p className="text-muted" role="status">
+                Loading applications...
+              </p>
+            ) : error ? (
+              <p className="text-muted">Pipeline unavailable.</p>
+            ) : (
+              <>
+                <div
+                  className="pipeline-track"
+                  role="img"
+                  aria-label={statuses
+                    .map((s) => counts[s] + ' ' + s.toLowerCase())
+                    .join(', ')}
+                >
+                  {statuses.map(
+                    (s) =>
+                      counts[s] > 0 && (
+                        <span
+                          key={s}
+                          className={'pipeline-' + s.toLowerCase()}
+                          style={{ flex: counts[s] }}
+                        />
+                      ),
+                  )}
+                </div>
+                <div className="pipeline-legend">
+                  {statuses.map((s) => (
+                    <div className="pipeline-item" key={s}>
+                      <i className={'pipeline-' + s.toLowerCase()} />
+                      <span>{s.charAt(0) + s.slice(1).toLowerCase()}</span>
+                      <strong>{counts[s]}</strong>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+        <section className="card">
+          <div className="card-body">
+            <div className="section-heading">
+              <div>
+                <h2>Quick actions</h2>
+                <p>Keep the day's work moving</p>
               </div>
             </div>
+            <div className="quick-actions">
+              {[
+                [
+                  'Add a customer',
+                  'Create a customer profile',
+                  'users',
+                  '/admin/customer-form',
+                ],
+                [
+                  'Create a loan',
+                  'Start a new application',
+                  'file',
+                  '/admin/loan-form',
+                ],
+                [
+                  'Record a payment',
+                  'Update a loan payment',
+                  'wallet',
+                  '/admin/payment-form',
+                ],
+              ].map(([title, description, icon, route]) => (
+                <button
+                  key={route}
+                  className="quick-action"
+                  onClick={() => onNavigate(route)}
+                >
+                  <span>
+                    <Icon name={icon} size={17} />
+                  </span>
+                  <div>
+                    <strong>{title}</strong>
+                    <small>{description}</small>
+                  </div>
+                  <Icon name="chevron" size={14} />
+                </button>
+              ))}
+            </div>
           </div>
-        ))}
+        </section>
       </div>
-
-      <div className="card table-card">
+      <section className="card table-card">
         <div className="card-body">
-          <h5 className="card-title mb-3">Recent Loan Applications</h5>
-          <div className="table-responsive">
-            <table className="table align-middle">
-              <thead>
-                <tr>
-                  <th>Customer ID</th>
-                  <th>Amount</th>
-                  <th>Term</th>
-                  <th>Status</th>
-                  <th>Created Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="5">Loading dashboard data...</td>
-                  </tr>
-                ) : error ? (
-                  <tr>
-                    <td colSpan="5">Dashboard records could not be loaded.</td>
-                  </tr>
-                ) : !hasDashboardData ? (
-                  <tr>
-                    <td colSpan="5">No dashboard data available</td>
-                  </tr>
-                ) : recentLoans.length === 0 ? (
-                  <tr>
-                    <td colSpan="5">No recent loan activity</td>
-                  </tr>
-                ) : (
-                  recentLoans.map((loan) => (
-                    <tr key={loan.id}>
-                      <td>{loan.customerId}</td>
-                      <td>{formatCurrency(loan.amount)}</td>
-                      <td>{loan.termMonths} months</td>
-                      <td>
-                        <span className={getStatusBadgeClass(loan.status)}>
-                          {loan.status}
-                        </span>
-                      </td>
-                      <td>{formatDate(loan.createdAt)}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          <div className="section-heading">
+            <div>
+              <h2>Recent applications</h2>
+              <p>The latest requests across your workspace</p>
+            </div>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => onNavigate('/admin/loans')}
+            >
+              View all <Icon name="arrow" size={14} />
+            </button>
           </div>
+          {loading ? (
+            <EmptyState
+              title="Loading your workspace..."
+              description="Your recent applications will appear here."
+            />
+          ) : error ? (
+            <EmptyState
+              title="Applications unavailable"
+              description="Use Retry above to load your workspace."
+            />
+          ) : !loans.length ? (
+            <EmptyState
+              title="Your first application starts here"
+              description="Add a customer, then create a loan to start tracking applications."
+            />
+          ) : (
+            <div className="table-responsive">
+              <table className="table align-middle">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Principal</th>
+                    <th>Term</th>
+                    <th>Status</th>
+                    <th>Submitted</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentFirst(loans)
+                    .slice(0, 5)
+                    .map((l) => {
+                      const customer = names.get(l.customerId);
+                      return (
+                        <tr key={l.id}>
+                          <td>
+                            <div className="person-cell">
+                              <span className="avatar">
+                                {initials(customer?.fullName)}
+                              </span>
+                              <div>
+                                <strong>
+                                  {customer?.fullName ||
+                                    'Customer profile unavailable'}
+                                </strong>
+                                <small>
+                                  {customer?.email || 'No email available'}
+                                </small>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="amount-cell">
+                            <strong>{currency(l.amount)}</strong>
+                          </td>
+                          <td>{l.termMonths} months</td>
+                          <td>
+                            <StatusBadge status={l.status} />
+                          </td>
+                          <td>{shortDate(l.createdAt)}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
-      </div>
-    </div>
+      </section>
+    </>
   );
 }
-
-export default Dashboard;

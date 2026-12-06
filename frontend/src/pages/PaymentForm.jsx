@@ -1,3 +1,4 @@
+import { currency } from '../utils/display.js';
 import { useEffect, useState } from 'react';
 import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
 export default function PaymentForm({ payment, onSaved, onCancel }) {
@@ -109,11 +110,20 @@ export default function PaymentForm({ payment, onSaved, onCancel }) {
           </div>
         )}
         {balance && (
-          <p>
-            Principal: USD {Number(balance.principal).toFixed(2)} | Paid: USD{' '}
-            {Number(balance.paid).toFixed(2)} | Outstanding: USD{' '}
-            {Number(balance.outstanding).toFixed(2)}
-          </p>
+          <div className="balance-summary">
+            <div>
+              <span>Principal</span>
+              <strong>{currency(balance.principal)}</strong>
+            </div>
+            <div>
+              <span>Paid</span>
+              <strong>{currency(balance.paid)}</strong>
+            </div>
+            <div>
+              <span>Outstanding</span>
+              <strong>{currency(balance.outstanding)}</strong>
+            </div>
+          </div>
         )}
         <form className="row g-3" onSubmit={submit}>
           <div className="col-12">
@@ -187,7 +197,7 @@ export default function PaymentForm({ payment, onSaved, onCancel }) {
               ))}
             </select>
           </div>
-          <div className="col-12">
+          <div className="col-12 form-actions">
             <button
               className="btn btn-primary me-2"
               disabled={saving || loading || !loans.length}

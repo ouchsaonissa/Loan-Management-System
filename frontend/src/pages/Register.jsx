@@ -1,3 +1,4 @@
+import Icon from '../components/ui/Icon.jsx';
 import { useState } from 'react';
 import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
 import { saveSession } from '../api/session.js';
@@ -37,6 +38,10 @@ function Register({ onBackToLogin, onRegisterSuccess }) {
       return;
     }
 
+    if (new TextEncoder().encode(formData.password).length > 72) {
+      setError('Your password is too long. Use a shorter password.');
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -89,7 +94,7 @@ function Register({ onBackToLogin, onRegisterSuccess }) {
       >
         <div className="login-header register-header">
           <div className="login-logo" aria-hidden="true">
-            LMS
+            <Icon name="bank" size={27} />
           </div>
           <p className="login-kicker">Loan Management System</p>
           <h1 id="register-title">Create your customer account</h1>
@@ -224,6 +229,8 @@ function Register({ onBackToLogin, onRegisterSuccess }) {
               type="password"
               placeholder="Create password"
               autoComplete="new-password"
+              minLength={6}
+              maxLength={72}
               value={formData.password}
               onChange={handleChange}
               required

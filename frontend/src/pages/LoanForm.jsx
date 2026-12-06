@@ -49,6 +49,10 @@ export default function LoanForm({ loan, onSaved, onCancel }) {
     <div className="card form-card mb-3">
       <div className="card-body">
         <h4>{loan ? 'Edit pending loan' : 'Create loan'}</h4>
+        <p className="text-muted">
+          Select a customer and enter the requested principal and term. Only
+          pending applications can be edited.
+        </p>
         {error && (
           <div className="alert alert-danger" role="alert">
             {error}{' '}
@@ -121,7 +125,7 @@ export default function LoanForm({ loan, onSaved, onCancel }) {
               onChange={(e) => setForm({ ...form, termMonths: e.target.value })}
             />
           </div>
-          <div className="col-12">
+          <div className="col-12 form-actions">
             <button
               className="btn btn-primary me-2"
               disabled={saving || loading || !customers.length}

@@ -48,6 +48,10 @@ export default function CustomerForm({ customer, onSaved, onCancel }) {
     <div className="card form-card mb-3">
       <div className="card-body">
         <h4>{customer ? 'Edit customer' : 'Add customer'}</h4>
+        <p className="text-muted">
+          Keep this profile accurate for application reviews. All fields are
+          required.
+        </p>
         {error && (
           <div className="alert alert-danger" role="alert">
             {error}
@@ -78,7 +82,7 @@ export default function CustomerForm({ customer, onSaved, onCancel }) {
               />
             </div>
           ))}
-          <div className="col-12">
+          <div className="col-12 form-actions">
             <button className="btn btn-primary me-2" disabled={saving}>
               {saving ? 'Saving...' : 'Save customer'}
             </button>

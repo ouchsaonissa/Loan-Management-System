@@ -26,3 +26,9 @@ Payments use the loan's existing USD principal only. Administrative edits/delete
 The container check identified and fixed Nginx dropping the frontend port from the forwarded Host header. The proxy now preserves the full header. CI image tags also accept the existing Docker Hub username secret, with an optional repository-variable override.
 
 Docker verification used a separate project, database volume and loopback ports with synthetic records. Existing project databases were not modified. This verifies fresh-database startup and workflows; it does not validate migration of historical data or a production deployment.
+
+## Portal and feature follow-up on 2026-12-06
+
+The admin and customer portals now share a blue-and-teal dashboard design with responsive navigation, searchable and paginated lists, status filters, accessible dialogs, and clearer application forms. The [feature review](feature-review.md) records the remaining gaps and prioritizes customer payment history and outstanding balances next.
+
+The follow-up also fixes oversized-password validation and keeps linked customer/account names consistent. Final verification passed 28 backend tests, 7 frontend session tests, 5 browser workflows and the production frontend build. The local Docker demo was rebuilt with these changes; the public Cloudflare connection remains pending.

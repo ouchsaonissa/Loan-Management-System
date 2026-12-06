@@ -1,328 +1,297 @@
 import { useEffect, useState } from 'react';
+import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
 import LoanForm from './LoanForm.jsx';
-import apiClient, { getApiErrorMessage } from '../api/axiosConfig';
-
-function Loans() {
-  const [loans, setLoans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedLoan, setSelectedLoan] = useState(null);
-  const [actionLoanId, setActionLoanId] = useState('');
-  const [feedback, setFeedback] = useState(null);
-  const [editor, setEditor] = useState(null);
-  const [loadError, setLoadError] = useState('');
-
-  useEffect(() => {
-    loadLoans();
-  }, []);
-
-  const loadLoans = async () => {
+import Icon from '../components/ui/Icon.jsx';
+import {
+  PageHeader,
+  StatusBadge,
+  TableTools,
+  TableFooter,
+  EmptyState,
+  ErrorNotice,
+  Dialog,
+} from '../components/ui/Workspace.jsx';
+import useTable from '../hooks/useTable.js';
+import {
+  currency,
+  shortDate,
+  initials,
+  reference,
+  recentFirst,
+} from '../utils/display.js';
+export default function Loans() {
+  const [loans, setLoans] = useState([]),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState('');
+  const [editor, setEditor] = useState(null),
+    [selected, setSelected] = useState(null),
+    [busy, setBusy] = useState(''),
+    [feedback, setFeedback] = useState(null);
+  const table = useTable(loans, (l) =>
+    [l.id, 'LN-' + reference(l.id), l.customerName, l.customer?.email].join(
+      ' ',
+    ),
+  );
+  async function load() {
+    setLoading(true);
+    setError('');
     try {
-      setLoading(true);
-      setLoadError('');
-
-      const [loansResponse, customersResponse] = await Promise.all([
+      const [l, c] = await Promise.all([
         apiClient.get('/loans'),
         apiClient.get('/customers'),
       ]);
-
-      const customerById = new Map(
-        (Array.isArray(customersResponse.data)
-          ? customersResponse.data
-          : []
-        ).map((customer) => [customer.id, customer]),
+      const customers = new Map(c.data.map((item) => [item.id, item]));
+      setLoans(
+        recentFirst(l.data).map((item) => ({
+          ...item,
+          customer: customers.get(item.customerId),
+          customerName:
+            customers.get(item.customerId)?.fullName ||
+            'Customer profile unavailable',
+        })),
       );
-
-      const loansWithCustomerNames = (
-        Array.isArray(loansResponse.data) ? loansResponse.data : []
-      ).map((loan) => {
-        const customer = customerById.get(loan.customerId);
-
-        return {
-          ...loan,
-          customer,
-          customerName: customer?.fullName || 'Unknown Customer',
-        };
-      });
-
-      setLoans(loansWithCustomerNames);
-    } catch (error) {
-      console.error('Failed to load loans', error);
-      setLoadError(getApiErrorMessage(error, 'Unable to load loans.'));
+    } catch (e) {
+      setError(getApiErrorMessage(e));
     } finally {
       setLoading(false);
     }
-  };
-
-  const updateLoanStatus = async (loan, action) => {
-    const actionLabel = action === 'approve' ? 'approve' : 'reject';
-
-    if (!window.confirm(`Are you sure you want to ${actionLabel} this loan?`)) {
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  async function action(loan, type) {
+    if (
+      !window.confirm(
+        type === 'delete'
+          ? 'Delete this loan application?'
+          : 'Are you sure you want to ' + type + ' this loan?',
+      )
+    )
       return;
-    }
-
-    try {
-      setActionLoanId(loan.id);
-      setFeedback(null);
-
-      await apiClient.put(`/loans/${loan.id}/${action}`);
-      setFeedback({
-        type: 'success',
-        message: `Loan ${action === 'approve' ? 'approved' : 'rejected'} successfully.`,
-      });
-      await loadLoans();
-    } catch (error) {
-      console.error(error);
-      setFeedback({
-        type: 'danger',
-        message: getApiErrorMessage(error, `Failed to ${actionLabel} loan.`),
-      });
-    } finally {
-      setActionLoanId('');
-    }
-  };
-
-  const deleteLoan = async (loan) => {
-    if (!window.confirm('Delete this loan application?')) return;
-    setActionLoanId(loan.id);
+    setBusy(loan.id);
     setFeedback(null);
     try {
-      await apiClient.delete('/loans/' + loan.id);
-      await loadLoans();
-    } catch (error) {
-      setFeedback({ type: 'danger', message: getApiErrorMessage(error) });
+      if (type === 'delete') await apiClient.delete('/loans/' + loan.id);
+      else await apiClient.put('/loans/' + loan.id + '/' + type);
+      setFeedback({
+        type: 'success',
+        message:
+          type === 'delete'
+            ? 'Application deleted.'
+            : 'Loan ' +
+              (type === 'approve' ? 'approved' : 'rejected') +
+              ' successfully.',
+      });
+      await load();
+    } catch (e) {
+      setFeedback({ type: 'danger', message: getApiErrorMessage(e) });
     } finally {
-      setActionLoanId('');
+      setBusy('');
     }
-  };
-
-  const formatDate = (value) =>
-    value ? new Date(value).toLocaleString() : '-';
-
-  const getStatusBadgeClass = (status) => {
-    if (status === 'APPROVED') return 'text-bg-success';
-    if (status === 'REJECTED') return 'text-bg-danger';
-    if (status === 'COMPLETED') return 'text-bg-secondary';
-    return 'text-bg-warning';
-  };
-
+  }
   return (
     <>
-      {editor && (
-        <LoanForm
-          key={editor.id || 'new'}
-          loan={editor.id ? editor : undefined}
-          onCancel={() => setEditor(null)}
-          onSaved={() => {
-            setEditor(null);
-            loadLoans();
-          }}
-        />
+      <PageHeader
+        eyebrow="Applications and decisions"
+        title="Loans"
+        description="Review requests, check customer details, and manage each decision."
+      >
+        <button className="btn btn-primary" onClick={() => setEditor({})}>
+          <Icon name="plus" size={17} />
+          Create loan
+        </button>
+      </PageHeader>
+      <ErrorNotice message={error} onRetry={load} />
+      {feedback && (
+        <div className={'alert alert-' + feedback.type} role="alert">
+          {feedback.message}
+        </div>
       )}
-      <div className="card table-card">
-        <div className="card-body">
-          <div className="d-flex justify-content-between mb-3">
-            <h4 className="mb-1">Loan Management</h4>
-            <button className="btn btn-primary" onClick={() => setEditor({})}>
-              Create loan
-            </button>
-          </div>
-          {loadError && (
-            <div className="alert alert-danger" role="alert">
-              {loadError}{' '}
-              <button
-                className="btn btn-sm btn-outline-danger"
-                onClick={loadLoans}
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          <p className="text-muted">
-            Review and approve customer loan requests.
-          </p>
-
-          {feedback && (
-            <div className={`alert alert-${feedback.type}`} role="alert">
-              {feedback.message}
-            </div>
-          )}
-
-          <div className="table-responsive">
-            <table className="table table-hover align-middle">
-              <thead>
+      <section className="card table-card">
+        <TableTools
+          table={table}
+          placeholder="Search loans or customers"
+          statuses={['PENDING', 'APPROVED', 'COMPLETED', 'REJECTED']}
+        />
+        <p className="table-scroll-hint">
+          Swipe the table to see all columns and actions.
+        </p>
+        <div
+          className="table-responsive"
+          tabIndex={0}
+          aria-label="Scrollable records"
+        >
+          <table className="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th>Customer / reference</th>
+                <th>Principal</th>
+                <th>Term</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
                 <tr>
-                  <th>Customer Name</th>
-                  <th>Amount</th>
-                  <th>Term</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <td colSpan="5">
+                    <EmptyState
+                      title="Loading applications..."
+                      description="Your loan records will appear here."
+                    />
+                  </td>
                 </tr>
-              </thead>
-
-              <tbody>
-                {loading ? (
-                  <tr>
-                    <td colSpan="5">Loading...</td>
-                  </tr>
-                ) : loans.length === 0 ? (
-                  <tr>
-                    <td colSpan="5">
-                      {loadError
-                        ? 'Loan records could not be loaded.'
-                        : 'No loans found'}
-                    </td>
-                  </tr>
-                ) : (
-                  loans.map((loan) => (
-                    <tr key={loan.id}>
-                      <td>{loan.customerName}</td>
-
-                      <td>${loan.amount}</td>
-
-                      <td>{loan.termMonths} months</td>
-
-                      <td>
-                        <span
-                          className={`badge ${getStatusBadgeClass(loan.status)}`}
-                        >
-                          {loan.status}
+              ) : !table.rows.length ? (
+                <tr>
+                  <td colSpan="5">
+                    <EmptyState
+                      title={
+                        error
+                          ? 'Loans unavailable'
+                          : loans.length
+                            ? 'No matching applications'
+                            : 'No applications yet'
+                      }
+                      description={
+                        error
+                          ? 'Use Retry above to reload the applications.'
+                          : loans.length
+                            ? 'Try another name, reference, or status.'
+                            : 'Create a loan for a customer or wait for their first application.'
+                      }
+                    />
+                  </td>
+                </tr>
+              ) : (
+                table.rows.map((l) => (
+                  <tr key={l.id}>
+                    <td>
+                      <div className="person-cell">
+                        <span className="avatar">
+                          {initials(l.customerName)}
                         </span>
-                      </td>
-
-                      <td>
+                        <div>
+                          <strong>{l.customerName}</strong>
+                          <small>
+                            LN-{reference(l.id)} / {shortDate(l.createdAt)}
+                          </small>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="amount-cell">
+                      <strong>{currency(l.amount)}</strong>
+                    </td>
+                    <td>{l.termMonths} months</td>
+                    <td>
+                      <StatusBadge status={l.status} />
+                    </td>
+                    <td>
+                      <div className="row-actions">
                         <button
-                          className="btn btn-outline-primary btn-sm me-2"
-                          onClick={() => setSelectedLoan(loan)}
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={() => setSelected(l)}
                         >
                           View
                         </button>
-
-                        {loan.status === 'PENDING' && (
-                          <button
-                            className="btn btn-outline-primary btn-sm me-2"
-                            disabled={Boolean(actionLoanId)}
-                            onClick={() => setEditor(loan)}
-                          >
-                            Edit
-                          </button>
+                        {l.status === 'PENDING' && (
+                          <>
+                            <button
+                              className="btn btn-sm btn-outline-primary"
+                              disabled={Boolean(busy)}
+                              onClick={() => setEditor(l)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="btn btn-sm btn-success"
+                              disabled={Boolean(busy)}
+                              onClick={() => action(l, 'approve')}
+                            >
+                              {busy === l.id ? 'Saving...' : 'Approve'}
+                            </button>
+                            <button
+                              className="btn btn-sm btn-outline-danger"
+                              disabled={Boolean(busy)}
+                              onClick={() => action(l, 'reject')}
+                            >
+                              Reject
+                            </button>
+                          </>
                         )}
-                        {['PENDING', 'REJECTED'].includes(loan.status) && (
+                        {['PENDING', 'REJECTED'].includes(l.status) && (
                           <button
-                            className="btn btn-outline-danger btn-sm me-2"
-                            disabled={Boolean(actionLoanId)}
-                            onClick={() => deleteLoan(loan)}
+                            className="btn btn-sm btn-outline-danger"
+                            disabled={Boolean(busy)}
+                            onClick={() => action(l, 'delete')}
                           >
                             Delete
                           </button>
                         )}
-                        {loan.status === 'PENDING' && (
-                          <>
-                            <button
-                              className="btn btn-success btn-sm me-2"
-                              disabled={actionLoanId === loan.id}
-                              onClick={() => updateLoanStatus(loan, 'approve')}
-                            >
-                              {actionLoanId === loan.id
-                                ? 'Saving...'
-                                : 'Approve'}
-                            </button>
-
-                            <button
-                              className="btn btn-danger btn-sm"
-                              disabled={actionLoanId === loan.id}
-                              onClick={() => updateLoanStatus(loan, 'reject')}
-                            >
-                              {actionLoanId === loan.id
-                                ? 'Saving...'
-                                : 'Reject'}
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-
-        {selectedLoan && (
-          <>
-            <div
-              className="modal d-block"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="loan-details-title"
-            >
-              <div className="modal-dialog modal-dialog-centered">
-                <div className="modal-content">
-                  <div className="modal-header">
-                    <h5 className="modal-title" id="loan-details-title">
-                      Loan Details
-                    </h5>
-                    <button
-                      type="button"
-                      className="btn-close"
-                      aria-label="Close"
-                      onClick={() => setSelectedLoan(null)}
-                    />
-                  </div>
-                  <div className="modal-body">
-                    <dl className="row mb-0">
-                      <dt className="col-sm-5">Customer Name</dt>
-                      <dd className="col-sm-7">{selectedLoan.customerName}</dd>
-                      <dt className="col-sm-5">Customer ID</dt>
-                      <dd className="col-sm-7 text-break">
-                        {selectedLoan.customerId}
-                      </dd>
-                      <dt className="col-sm-5">Email</dt>
-                      <dd className="col-sm-7">
-                        {selectedLoan.customer?.email || '-'}
-                      </dd>
-                      <dt className="col-sm-5">Phone Number</dt>
-                      <dd className="col-sm-7">
-                        {selectedLoan.customer?.phoneNumber || '-'}
-                      </dd>
-                      <dt className="col-sm-5">Amount</dt>
-                      <dd className="col-sm-7">${selectedLoan.amount}</dd>
-                      <dt className="col-sm-5">Term</dt>
-                      <dd className="col-sm-7">
-                        {selectedLoan.termMonths} months
-                      </dd>
-                      <dt className="col-sm-5">Status</dt>
-                      <dd className="col-sm-7">
-                        <span
-                          className={`badge ${getStatusBadgeClass(selectedLoan.status)}`}
-                        >
-                          {selectedLoan.status}
-                        </span>
-                      </dd>
-                      <dt className="col-sm-5">Created Date</dt>
-                      <dd className="col-sm-7">
-                        {formatDate(selectedLoan.createdAt)}
-                      </dd>
-                    </dl>
-                  </div>
-                  <div className="modal-footer">
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={() => setSelectedLoan(null)}
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
-              </div>
+        <TableFooter table={table} />
+      </section>
+      {editor && (
+        <Dialog
+          title={editor.id ? 'Edit pending loan' : 'Create loan'}
+          eyebrow="Loan application"
+          footer={false}
+          onClose={() => setEditor(null)}
+        >
+          <LoanForm
+            key={editor.id || 'new'}
+            loan={editor.id ? editor : undefined}
+            onCancel={() => setEditor(null)}
+            onSaved={() => {
+              setEditor(null);
+              load();
+            }}
+          />
+        </Dialog>
+      )}
+      {selected && (
+        <Dialog
+          title="Loan details"
+          eyebrow={'LN-' + reference(selected.id)}
+          onClose={() => setSelected(null)}
+        >
+          <div className="dialog-loan-total">
+            <div>
+              <p>Requested principal</p>
+              <strong>{currency(selected.amount)}</strong>
             </div>
-            <div className="modal-backdrop show" />
-          </>
-        )}
-      </div>
+            <StatusBadge status={selected.status} />
+          </div>
+          <dl className="detail-grid">
+            {[
+              ['Customer', selected.customerName],
+              ['Term', selected.termMonths + ' months'],
+              ['Email', selected.customer?.email || '-'],
+              ['Phone', selected.customer?.phoneNumber || '-'],
+              ['Occupation', selected.customer?.job || '-'],
+              [
+                'Monthly income',
+                selected.customer
+                  ? currency(selected.customer.monthlyIncome)
+                  : '-',
+              ],
+              ['Submitted', shortDate(selected.createdAt)],
+              ['Loan reference', 'LN-' + reference(selected.id)],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Dialog>
+      )}
     </>
   );
 }
-
-export default Loans;

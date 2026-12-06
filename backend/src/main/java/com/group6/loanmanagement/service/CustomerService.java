@@ -92,6 +92,9 @@ public class CustomerService {
 
     private void applyRequest(Customer customer, CustomerRequest request, String email) {
         customer.setFullName(request.getFullName().trim());
+        if (customer.getUser() != null) {
+            customer.getUser().setFullName(customer.getFullName());
+        }
         customer.setGender(request.getGender().trim());
         customer.setEmail(email);
         customer.setPhoneNumber(request.getPhoneNumber().trim());
