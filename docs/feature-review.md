@@ -27,7 +27,11 @@ Source anchors: [loan model](../backend/src/main/java/com/group6/loanmanagement/
 - Signup now handles passwords beyond the encoder's byte limit as a validation error; login rejects unsupported lengths instead of reaching the password encoder. The 72-byte boundary and multibyte input have regression coverage.
 - Administrator edits to a registered customer's full name now update the linked account name, so subsequent logins and token refreshes show the same name.
 
-## Recommended feature order
+## Follow-up implementation
+
+The six requested additions are now implemented: customer payment history/per-loan balances, public decision reasons with private admin notes, payment audit history and retry protection, account settings/password change, principal-only monthly schedules, and date/status-filtered CSV reports. The [feature guide](feature-guide.md) documents their behavior, APIs and compatibility limits. Remaining recommendations include login throttling and server-side pagination; the original assessment below records the gaps that motivated this work.
+
+## Original recommended feature order
 
 | Priority | Feature | Current gap | Useful first version |
 | --- | --- | --- | --- |

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import LoanActivity from '../../components/LoanActivity.jsx';
 import apiClient, { getApiErrorMessage } from '../../api/axiosConfig.js';
 import Icon from '../../components/ui/Icon.jsx';
 import {
@@ -249,6 +250,12 @@ export default function MyLoanApplications({ onNavigate }) {
               <dd>US dollars (USD)</dd>
             </div>
           </dl>
+          {selected.decisionReason && (
+            <p>
+              <strong>Decision reason:</strong> {selected.decisionReason}
+            </p>
+          )}
+          <LoanActivity loanId={selected.id} customer />
         </Dialog>
       )}
     </div>

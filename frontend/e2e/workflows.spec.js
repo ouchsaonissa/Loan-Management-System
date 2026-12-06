@@ -85,8 +85,13 @@ test('administrator creates a loan, approves it, records payments and corrects a
   await page.getByLabel('Term (months)', { exact: true }).fill('24');
   await page.getByRole('button', { name: 'Save loan', exact: true }).click();
   await expect(row).toContainText('24 months');
-  page.once('dialog', (dialog) => dialog.accept());
   await row.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page
+    .getByLabel('Customer-visible reason', { exact: true })
+    .fill('Approved after reviewing the customer profile.');
+  await page
+    .getByRole('button', { name: 'Confirm approval', exact: true })
+    .click();
   await expect(row).toContainText('APPROVED');
   const all = await request.get('/api/loans', { headers });
   const loan = (await all.json()).find((l) => l.customerId === customer.id);
@@ -117,6 +122,9 @@ test('administrator creates a loan, approves it, records payments and corrects a
     .getByRole('button', { name: 'Correct', exact: true })
     .click();
   await page.getByLabel('Amount (USD)', { exact: true }).fill('900.00');
+  await page
+    .getByLabel('Correction reason', { exact: true })
+    .fill('Corrected the recorded amount against the receipt.');
   await page.getByRole('button', { name: 'Save payment', exact: true }).click();
   await expect(
     page

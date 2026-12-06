@@ -6,6 +6,8 @@ const adminItems = [
   { label: 'Customers', path: '/admin/customers', icon: 'users' },
   { label: 'Loans', path: '/admin/loans', icon: 'file' },
   { label: 'Payments', path: '/admin/payments', icon: 'wallet' },
+  { label: 'Reports', path: '/admin/reports', icon: 'file' },
+  { label: 'Audit History', path: '/admin/audit', icon: 'shield' },
 ];
 const customerItems = [
   {
@@ -15,7 +17,9 @@ const customerItems = [
     icon: 'grid',
   },
   { label: 'My Applications', path: '/customer/my-applications', icon: 'file' },
+  { label: 'My Payments', path: '/customer/payments', icon: 'wallet' },
   { label: 'Apply for Loan', path: '/customer/apply-loan', icon: 'plus' },
+  { label: 'Account Settings', path: '/customer/settings', icon: 'users' },
 ];
 export default function AppShell({
   customer = false,

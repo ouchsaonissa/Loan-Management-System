@@ -38,3 +38,14 @@ The follow-up also fixes oversized-password validation and keeps linked customer
 The customer dashboard now shows demo account credit after loan approval, total repaid and outstanding principal. Existing approved and completed loans are included automatically. Credits are derived from immutable approved loan history, so retries cannot double-credit the account. Repayments reduce the loan debt; this version has no withdrawals or transfers from the demo account. See [account rules and API](demo-account.md).
 
 Verification passed 31 backend tests, 7 session tests, 6 browser workflows and the production build. The Docker demo was rebuilt, its frontend/backend responded successfully, and the customer account layout was visually checked at mobile width.
+
+## Six-feature follow-up
+
+- [x] Customer-owned payment history and per-loan principal balances.
+- [x] Customer-visible decision reasons, reviewer/time audit and separate private admin notes.
+- [x] Payment creation/correction/deletion audit, required correction reasons, stable references and idempotent creation retries.
+- [x] Customer profile editing and password changes that revoke access and refresh sessions.
+- [x] Principal-only monthly schedules, oldest-instalment allocation, exact-cent final rounding and calculated overdue principal.
+- [x] Administrator date/status-filtered loan/payment reports and CSV downloads.
+
+The [feature guide](feature-guide.md) documents rules, endpoints and compatibility. Verification passed 39 backend tests, 7 session tests and all 9 browser workflows; the final 3 feature workflows were repeated after presentation refinements. Production frontend and Docker builds passed. Real MySQL checks cover ownership, schedule rounding, concurrent retry protection, corrections/completion, retained audit, CSV filtering and session revocation. Existing local demo record counts were preserved during the schema update. Screenshots were reviewed on desktop and mobile. Public Cloudflare hosting remains a separate pending step.

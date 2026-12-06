@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
 export default function PaymentForm({ payment, onSaved, onCancel }) {
   const [loans, setLoans] = useState([]);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [reason, setReason] = useState('');
   const [form, setForm] = useState(() => ({
     loanId: payment?.loanId || '',
     amount: payment?.amount || '',
@@ -65,10 +67,19 @@ export default function PaymentForm({ payment, onSaved, onCancel }) {
     setError('');
     setSuccess('');
     try {
-      if (payment) await apiClient.put('/payments/' + payment.id, form);
-      else await apiClient.post('/payments', form);
+      if (payment)
+        await apiClient.put('/payments/' + payment.id, form, {
+          params: { reason },
+        });
+      else
+        await apiClient.post('/payments', form, {
+          headers: { 'Idempotency-Key': requestId },
+        });
       setSuccess('Payment saved.');
-      if (!payment) setForm({ ...form, amount: '' });
+      if (!payment) {
+        setForm({ ...form, amount: '' });
+        setRequestId(crypto.randomUUID());
+      }
       onSaved?.();
     } catch (error) {
       setError(getApiErrorMessage(error));
@@ -197,6 +208,27 @@ export default function PaymentForm({ payment, onSaved, onCancel }) {
               ))}
             </select>
           </div>
+          {payment && (
+            <div className="col-12">
+              <label htmlFor="correction-reason" className="form-label">
+                Correction reason
+              </label>
+              <textarea
+                id="correction-reason"
+                className="form-control"
+                required
+                maxLength={1000}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
+          )}
+          {!payment && (
+            <p className="secondary-text">
+              Retries of this payment request are protected against duplicate
+              recording. Reference: {requestId.slice(0, 8)}.
+            </p>
+          )}
           <div className="col-12 form-actions">
             <button
               className="btn btn-primary me-2"

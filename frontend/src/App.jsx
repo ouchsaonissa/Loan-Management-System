@@ -15,8 +15,14 @@ import Register from './pages/Register.jsx';
 import ApplyLoan from './pages/customer/ApplyLoan.jsx';
 import CustomerDashboard from './pages/customer/CustomerDashboard.jsx';
 import MyLoanApplications from './pages/customer/MyLoanApplications.jsx';
+import CustomerPayments from './pages/customer/CustomerPayments.jsx';
+import AccountSettings from './pages/customer/AccountSettings.jsx';
+import Reports from './pages/Reports.jsx';
+import AuditHistory from './pages/AuditHistory.jsx';
 
 const adminRoutes = {
+  '/admin/reports': { title: 'Reports', page: Reports },
+  '/admin/audit': { title: 'Audit History', page: AuditHistory },
   '/admin/dashboard': { title: 'Dashboard', page: Dashboard },
   '/admin/customers': { title: 'Customers', page: Customers },
   '/admin/customer-form': { title: 'Customer Form', page: CustomerForm },
@@ -27,6 +33,8 @@ const adminRoutes = {
 };
 
 const customerRoutes = {
+  '/customer/payments': { title: 'My Payments', page: CustomerPayments },
+  '/customer/settings': { title: 'Account Settings', page: AccountSettings },
   '/customer/dashboard': {
     title: 'Customer Dashboard',
     page: CustomerDashboard,

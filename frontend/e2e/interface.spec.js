@@ -198,6 +198,17 @@ test('customer interface shows completed status, usable mobile cards and an appl
     totalRepaid: 1700,
     outstandingBalance: 4500,
   });
+  for (const l of [loans[0], loans[1], loans[3]])
+    await fixture(page, 'loans/me/' + l.id + '/details', {
+      loan: l,
+      paid: 0,
+      outstanding: l.amount,
+      overdue: 0,
+      payments: [],
+      schedule: [],
+      decisions: [],
+      scheduleAvailable: false,
+    });
   await signIn(page, username, password);
   await expect(page).toHaveURL(/customer\/dashboard/);
   await expect(page.getByText('Completed', { exact: true })).toBeVisible();

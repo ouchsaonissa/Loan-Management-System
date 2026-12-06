@@ -25,6 +25,8 @@ export default function Payments() {
     [error, setError] = useState('');
   const [editor, setEditor] = useState(null),
     [deleting, setDeleting] = useState('');
+  const [removal, setRemoval] = useState(null),
+    [reason, setReason] = useState('');
   const table = useTable(payments, (p) =>
     [
       p.customerName,
@@ -64,16 +66,11 @@ export default function Payments() {
     load();
   }, []);
   async function remove(payment) {
-    if (
-      !window.confirm(
-        'Delete this payment correction? The loan balance and completion status will be recalculated.',
-      )
-    )
-      return;
     setDeleting(payment.id);
     setError('');
     try {
-      await apiClient.delete('/payments/' + payment.id);
+      await apiClient.delete('/payments/' + payment.id, { params: { reason } });
+      setRemoval(null);
       await load();
     } catch (e) {
       setError(getApiErrorMessage(e));
@@ -221,7 +218,10 @@ export default function Payments() {
                         <button
                           className="btn btn-sm btn-outline-danger"
                           disabled={Boolean(deleting)}
-                          onClick={() => remove(p)}
+                          onClick={() => {
+                            setRemoval(p);
+                            setReason('');
+                          }}
                         >
                           {deleting === p.id ? 'Deleting...' : 'Delete'}
                         </button>
@@ -235,6 +235,46 @@ export default function Payments() {
         </div>
         <TableFooter table={table} />
       </section>
+      {removal && (
+        <Dialog
+          title="Delete payment"
+          footer={false}
+          onClose={() => {
+            if (!deleting) setRemoval(null);
+          }}
+        >
+          <form
+            className="d-grid gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              remove(removal);
+            }}
+          >
+            <p>
+              The loan balance will be recalculated. The original record and
+              deletion reason remain in Audit History.
+            </p>
+            <label>
+              Deletion reason
+              <textarea
+                className="form-control mt-2"
+                required
+                maxLength={1000}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="text-danger">
+                {error}
+              </p>
+            )}
+            <button className="btn btn-danger" disabled={!!deleting}>
+              Confirm deletion
+            </button>
+          </form>
+        </Dialog>
+      )}
       {editor && (
         <Dialog
           title={editor.id ? 'Correct payment' : 'Record payment'}

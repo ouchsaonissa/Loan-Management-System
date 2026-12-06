@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import apiClient, { getApiErrorMessage } from '../api/axiosConfig.js';
 import LoanForm from './LoanForm.jsx';
+import LoanActivity from '../components/LoanActivity.jsx';
 import Icon from '../components/ui/Icon.jsx';
 import {
   PageHeader,
@@ -27,6 +28,9 @@ export default function Loans() {
     [selected, setSelected] = useState(null),
     [busy, setBusy] = useState(''),
     [feedback, setFeedback] = useState(null);
+  const [decision, setDecision] = useState(null),
+    [reason, setReason] = useState(''),
+    [notes, setNotes] = useState('');
   const table = useTable(loans, (l) =>
     [l.id, 'LN-' + reference(l.id), l.customerName, l.customer?.email].join(
       ' ',
@@ -60,6 +64,12 @@ export default function Loans() {
     load();
   }, []);
   async function action(loan, type) {
+    if (type !== 'delete') {
+      setDecision({ loan, type });
+      setReason('');
+      setNotes('');
+      return;
+    }
     if (
       !window.confirm(
         type === 'delete'
@@ -81,6 +91,30 @@ export default function Loans() {
             : 'Loan ' +
               (type === 'approve' ? 'approved' : 'rejected') +
               ' successfully.',
+      });
+      await load();
+    } catch (e) {
+      setFeedback({ type: 'danger', message: getApiErrorMessage(e) });
+    } finally {
+      setBusy('');
+    }
+  }
+  async function decide(event) {
+    event.preventDefault();
+    setBusy(decision.loan.id);
+    setFeedback(null);
+    try {
+      await apiClient.put('/loans/' + decision.loan.id + '/' + decision.type, {
+        reason,
+        privateNotes: notes,
+      });
+      setDecision(null);
+      setFeedback({
+        type: 'success',
+        message:
+          'Loan ' +
+          (decision.type === 'approve' ? 'approved' : 'rejected') +
+          ' successfully.',
       });
       await load();
     } catch (e) {
@@ -237,6 +271,54 @@ export default function Loans() {
         </div>
         <TableFooter table={table} />
       </section>
+      {decision && (
+        <Dialog
+          title={decision.type === 'approve' ? 'Approve loan' : 'Reject loan'}
+          footer={false}
+          onClose={() => {
+            if (!busy) setDecision(null);
+          }}
+        >
+          <form className="d-grid gap-3" onSubmit={decide}>
+            <p>
+              {decision.type === 'approve'
+                ? 'Approval credits the customer demo account and sets the first payment due one month from today.'
+                : 'The customer will see your decision reason.'}
+            </p>
+            <label>
+              Customer-visible reason
+              <textarea
+                className="form-control mt-2"
+                required
+                maxLength={1000}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+            <label>
+              Private admin notes (optional)
+              <textarea
+                className="form-control mt-2"
+                maxLength={1000}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </label>
+            {feedback?.type === 'danger' && (
+              <p role="alert" className="text-danger">
+                {feedback.message}
+              </p>
+            )}
+            <button className="btn btn-primary" disabled={!!busy}>
+              {busy
+                ? 'Saving…'
+                : decision.type === 'approve'
+                  ? 'Confirm approval'
+                  : 'Confirm rejection'}
+            </button>
+          </form>
+        </Dialog>
+      )}
       {editor && (
         <Dialog
           title={editor.id ? 'Edit pending loan' : 'Create loan'}
@@ -290,6 +372,12 @@ export default function Loans() {
               </div>
             ))}
           </dl>
+          {selected.decisionReason && (
+            <p>
+              <strong>Decision reason:</strong> {selected.decisionReason}
+            </p>
+          )}
+          <LoanActivity loanId={selected.id} />
         </Dialog>
       )}
     </>
